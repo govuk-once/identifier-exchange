@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { toExchangedIdentifiers } from '../linked-identifiers/exchange-identifier.query.js';
 import { attributeColumns, row } from '../linked-identifiers/exchange-identifier.query.test.js';
-import { decryptExchangedIdentifierAttributes } from './utils.js';
+import { decryptIdentifierAttributes } from './identifier-attribute.utils.js';
 
 const LINK_1 = '0f0e0d0c-0b0a-4909-8807-060504030201';
 
@@ -10,7 +10,7 @@ describe('decryptExchangedIdentifiers', () => {
     const [link] = toExchangedIdentifiers([row(attributeColumns('a1', 'att1'))]);
     const decrypt = vi.fn(async ({ value }: { value: string }) => value.replace('enc-', 'plain-'));
 
-    const [decrypted] = await decryptExchangedIdentifierAttributes(link ? [link] : [], decrypt);
+    const [decrypted] = await decryptIdentifierAttributes(link ? [link] : [], decrypt);
 
     expect(decrypt).toHaveBeenCalledWith(
       expect.objectContaining({ linkedIdentifierId: LINK_1, name: 'att1', dataKey: 'key-att1' }),
@@ -24,7 +24,7 @@ describe('decryptExchangedIdentifiers', () => {
     const links = toExchangedIdentifiers([row(attributeColumns('a1', 'att1'))]);
 
     await expect(
-      decryptExchangedIdentifierAttributes(links, async () => {
+      decryptIdentifierAttributes(links, async () => {
         throw new Error('InvalidCiphertextException');
       }),
     ).rejects.toThrow('InvalidCiphertextException');

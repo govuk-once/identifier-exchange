@@ -2,7 +2,7 @@ import type { ExchangedIdentifier } from '../linked-identifiers/exchange-identif
 import type { EncryptedAttribute, LinkedAttribute } from './identifier-attribute.js';
 
 /** Replaces each attribute's ciphertext with its plaintext and drops the data key. */
-export const decryptExchangedIdentifierAttributes = (
+export const decryptIdentifierAttributes = (
   links: readonly ExchangedIdentifier[],
   decrypt: (attribute: EncryptedAttribute) => Promise<string>,
 ): Promise<ExchangedIdentifier<LinkedAttribute>[]> =>

@@ -10,24 +10,24 @@ const HMRC_ID = '44444444-4444-4444-8444-444444444444';
 
 const row = (id: string, fields: Partial<LinkRow>): LinkRow => ({
   id,
-  domain: 'app',
-  domain_id: APP_ID,
-  linked_domain: 'dvla',
-  linked_domain_id: DVLA_ID,
+  service: 'app',
+  service_id: APP_ID,
+  linked_service: 'dvla',
+  linked_service_id: DVLA_ID,
   scope: null,
   scope_id: null,
   idx_id: IDX_ID,
   ...fields,
 });
 
-const anchor = row('anchor', { linked_domain: 'idx', linked_domain_id: IDX_ID, idx_id: null });
+const anchor = row('anchor', { linked_service: 'idx', linked_service_id: IDX_ID, idx_id: null });
 const dvla = row('dvla-link', {});
-const hmrc = row('hmrc-link', { linked_domain: 'hmrc', linked_domain_id: HMRC_ID });
+const hmrc = row('hmrc-link', { linked_service: 'hmrc', linked_service_id: HMRC_ID });
 
 let store: FakeLinkStore;
 const unlink = (input: Partial<Parameters<typeof unlinkIdentifier>[1]> = {}) =>
   runInTransaction(store.pool, (tx) =>
-    unlinkIdentifier(tx, { domain: 'app', domainId: APP_ID, linkedDomain: 'dvla', ...input }),
+    unlinkIdentifier(tx, { service: 'app', serviceId: APP_ID, linkedService: 'dvla', ...input }),
   );
 
 beforeEach(() => {
@@ -42,7 +42,7 @@ describe('unlinkIdentifier', () => {
       { id: 'a2', linked_identifier_id: 'hmrc-link', name: 'utr' },
     ];
 
-    const result = await unlink({ linkedDomainId: DVLA_ID });
+    const result = await unlink({ linkedServiceId: DVLA_ID });
 
     expect(result).toEqual({ removedLinkIds: ['dvla-link'] });
     expect(store.links.map(({ id }) => id)).toEqual(['anchor', 'hmrc-link']);
@@ -89,9 +89,9 @@ describe('unlinkIdentifier', () => {
     expect(store.links).toEqual([anchor]);
   });
 
-  test('without linkedDomainId or scope, removes every link to the linked domain', async () => {
+  test('without linkedServiceId or scope, removes every link to the linked service', async () => {
     const otherDvla = row('dvla-link-2', {
-      linked_domain_id: HMRC_ID,
+      linked_service_id: HMRC_ID,
       scope: 'device',
       scope_id: 'd-1',
     });
@@ -106,7 +106,7 @@ describe('unlinkIdentifier', () => {
   test('a scope narrows the match', async () => {
     const scoped = row('scoped', { scope: 'device', scope_id: 'd-1' });
     const otherDevice = row('other-device', {
-      linked_domain_id: HMRC_ID,
+      linked_service_id: HMRC_ID,
       scope: 'device',
       scope_id: 'd-2',
     });
@@ -118,11 +118,11 @@ describe('unlinkIdentifier', () => {
     expect(store.links.map(({ id }) => id)).toEqual(['anchor', 'dvla-link', 'other-device']);
   });
 
-  test('a domain without an anchor just removes the link', async () => {
-    const noAnchor = row('no-anchor', { domain: 'dvla', linked_domain: 'hmrc', idx_id: null });
+  test('a service without an anchor just removes the link', async () => {
+    const noAnchor = row('no-anchor', { service: 'dvla', linked_service: 'hmrc', idx_id: null });
     store.links = [noAnchor];
 
-    const result = await unlink({ domain: 'dvla', linkedDomain: 'hmrc' });
+    const result = await unlink({ service: 'dvla', linkedService: 'hmrc' });
 
     expect(result).toEqual({ removedLinkIds: ['no-anchor'] });
   });
@@ -137,10 +137,10 @@ describe('unlinkIdentifier', () => {
   test('never deletes idx anchor rows', async () => {
     store.links = [anchor, dvla];
 
-    const result = await unlink({ linkedDomain: 'idx' });
+    const result = await unlink({ linkedService: 'idx' });
 
     expect(result).toEqual({ removedLinkIds: [] });
     expect(store.links).toEqual([anchor, dvla]);
-    expect(DELETE_LINKS_SQL).toContain("linked_domain <> 'idx'");
+    expect(DELETE_LINKS_SQL).toContain("linked_service <> 'idx'");
   });
 });

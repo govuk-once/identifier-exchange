@@ -48,22 +48,22 @@ const event = (
     requestContext: { requestId: 'request-1' },
   }) as unknown as APIGatewayProxyEvent;
 
-const path = { domain: 'app', domainId: APP_ID, linkedDomain: 'dvla' };
+const path = { service: 'app', serviceId: APP_ID, linkedService: 'dvla' };
 const body = (result: { body: string }) => JSON.parse(result.body) as unknown;
 
 const row = (id: string, fields: Partial<LinkRow> = {}): LinkRow => ({
   id,
-  domain: 'app',
-  domain_id: APP_ID,
-  linked_domain: 'dvla',
-  linked_domain_id: DVLA_ID,
+  service: 'app',
+  service_id: APP_ID,
+  linked_service: 'dvla',
+  linked_service_id: DVLA_ID,
   scope: null,
   scope_id: null,
   idx_id: IDX_ID,
   ...fields,
 });
-const anchor = row('anchor', { linked_domain: 'idx', linked_domain_id: IDX_ID, idx_id: null });
-const hmrc = row('hmrc-link', { linked_domain: 'hmrc', linked_domain_id: HMRC_ID });
+const anchor = row('anchor', { linked_service: 'idx', linked_service_id: IDX_ID, idx_id: null });
+const hmrc = row('hmrc-link', { linked_service: 'hmrc', linked_service_id: HMRC_ID });
 
 const store = () => holder.store;
 
@@ -84,7 +84,7 @@ describe('unlinkIdentifier handler', () => {
       store().links = [anchor, row('dvla-link'), hmrc];
       store().attributes = [{ id: 'a1', linked_identifier_id: 'dvla-link', name: 'licence' }];
 
-      const result = await handler(event(path, { linkedDomainId: DVLA_ID }), lambdaContext);
+      const result = await handler(event(path, { linkedServiceId: DVLA_ID }), lambdaContext);
 
       expect(result.statusCode).toBe(200);
       expect(result.headers).toEqual({ 'Content-Type': 'application/json' });
@@ -106,7 +106,7 @@ describe('unlinkIdentifier handler', () => {
     test('returns 200 when the link is already absent', async () => {
       store().links = [anchor, hmrc];
 
-      const result = await handler(event(path, { linkedDomainId: DVLA_ID }), lambdaContext);
+      const result = await handler(event(path, { linkedServiceId: DVLA_ID }), lambdaContext);
 
       expect(result.statusCode).toBe(200);
       expect(body(result)).toEqual({ unlinked: true });
@@ -136,17 +136,17 @@ describe('unlinkIdentifier handler', () => {
 
   describe('validation', () => {
     test.each([
-      [{ ...path, domainId: 'not-a-uuid' }, null, 'domainId: domainId must be a valid UUID'],
-      [path, { linkedDomainId: 'nope' }, 'linkedDomainId: linkedDomainId must be a valid UUID'],
+      [{ ...path, serviceId: 'not-a-uuid' }, null, 'serviceId: serviceId must be a valid UUID'],
+      [path, { linkedServiceId: 'nope' }, 'linkedServiceId: linkedServiceId must be a valid UUID'],
       [
-        { ...path, linkedDomain: 'idx' },
+        { ...path, linkedService: 'idx' },
         null,
-        'linkedDomain: linkedDomain cannot be idx: anchors cannot be unlinked',
+        'linkedService: linkedService cannot be idx: anchors cannot be unlinked',
       ],
       [
-        { ...path, domain: 'idx' },
+        { ...path, service: 'idx' },
         null,
-        'domain: domain cannot be idx: anchors cannot be unlinked',
+        'service: service cannot be idx: anchors cannot be unlinked',
       ],
       [path, { scopeId: 'd-1' }, 'scopeId: scopeId needs scope'],
       [path, { scope: '' }, expect.stringMatching(/^scope:/)],

@@ -33,14 +33,14 @@ const requestSchema = z.looseObject({
 
 export const handler = createApiHandler(
   async (event, { dsql, runInTransaction, logger }) => {
-    const { domain, domainId, linkedDomain } = event.pathParameters;
+    const { service, serviceId, linkedService } = event.pathParameters;
 
     const links = await runInTransaction(dsql.readClient, async (tx) => {
-      const found = await findExchangedIdentifiers(tx, { domain, domainId, linkedDomain });
+      const found = await findExchangedIdentifiers(tx, { service, serviceId, linkedService });
       if (found.length === 0) {
         throw new NotFoundError(
           'NOT_FOUND',
-          `No ${linkedDomain} identifier linked to ${domain} identifier ${domainId}`,
+          `No ${linkedService} identifier linked to ${service} identifier ${serviceId}`,
         );
       }
       return found;
@@ -52,11 +52,17 @@ export const handler = createApiHandler(
     );
 
     logger.info('Identifier exchanged', {
-      domain,
-      linkedDomain,
+      // 'service' is a reserved Powertools Logger key and would be dropped.
+      sourceService: service,
+      linkedService,
       linkCount: linkedIdentifiers.length,
     });
-    const body: ExchangeIdentifierResponse = { domain, domainId, linkedDomain, linkedIdentifiers };
+    const body: ExchangeIdentifierResponse = {
+      service,
+      serviceId,
+      linkedService,
+      linkedIdentifiers,
+    };
     return { statusCode: 200, body };
   },
   {

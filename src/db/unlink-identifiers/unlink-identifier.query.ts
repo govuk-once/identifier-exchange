@@ -1,12 +1,12 @@
 import type { Queryable } from '../dsql-clients.js';
-import { IDX_DOMAIN } from '../linked-identifiers/linked-identifier.js';
+import { IDX_SERVICE } from '../linked-identifiers/linked-identifier.js';
 
 export interface UnlinkIdentifierInput {
-  domain: string;
-  domainId: string;
-  linkedDomain: string;
-  /** Omitted: every linkedDomainId. */
-  linkedDomainId?: string | undefined;
+  service: string;
+  serviceId: string;
+  linkedService: string;
+  /** Omitted: every linkedServiceId. */
+  linkedServiceId?: string | undefined;
   /** Omitted: any scope, including none. */
   scope?: string | undefined;
   /** Omitted: any scope_id, including none. */
@@ -18,15 +18,15 @@ export interface UnlinkIdentifierResult {
   removedLinkIds: string[];
 }
 
-// An omitted optional parameter (NULL) matches any value. linked_domain <>
+// An omitted optional parameter (NULL) matches any value. linked_service <>
 // idx keeps anchor rows out even if validation were bypassed.
 export const DELETE_LINKS_SQL = `
 DELETE FROM linked_identifiers
-WHERE domain = $1::text
-  AND domain_id = $2::uuid
-  AND linked_domain = $3::text
-  AND linked_domain <> '${IDX_DOMAIN}'
-  AND ($4::uuid IS NULL OR linked_domain_id = $4::uuid)
+WHERE service = $1::text
+  AND service_id = $2::uuid
+  AND linked_service = $3::text
+  AND linked_service <> '${IDX_SERVICE}'
+  AND ($4::uuid IS NULL OR linked_service_id = $4::uuid)
   AND ($5::text IS NULL OR scope = $5::text)
   AND ($6::text IS NULL OR scope_id = $6::text)
 RETURNING id`;
@@ -49,10 +49,10 @@ export const unlinkIdentifier = async (
   input: UnlinkIdentifierInput,
 ): Promise<UnlinkIdentifierResult> => {
   const { rows } = await tx.query(DELETE_LINKS_SQL, [
-    input.domain,
-    input.domainId,
-    input.linkedDomain,
-    input.linkedDomainId ?? null,
+    input.service,
+    input.serviceId,
+    input.linkedService,
+    input.linkedServiceId ?? null,
     input.scope ?? null,
     input.scopeId ?? null,
   ]);

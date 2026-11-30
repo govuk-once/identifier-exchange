@@ -1,5 +1,5 @@
 import type { QueryResultRow } from '../dsql-clients.js';
-import { IDX_DOMAIN } from '../linked-identifiers/linked-identifier.js';
+import { IDX_SERVICE } from '../linked-identifiers/linked-identifier.js';
 import { DELETE_ATTRIBUTES_SQL, DELETE_LINKS_SQL } from './unlink-identifier.query.js';
 
 // In-memory linked_identifiers and identifier_attributes for unlink tests.
@@ -10,10 +10,10 @@ import { DELETE_ATTRIBUTES_SQL, DELETE_LINKS_SQL } from './unlink-identifier.que
 
 export interface LinkRow {
   id: string;
-  domain: string;
-  domain_id: string;
-  linked_domain: string;
-  linked_domain_id: string;
+  service: string;
+  service_id: string;
+  linked_service: string;
+  linked_service_id: string;
   scope: string | null;
   scope_id: string | null;
   idx_id: string | null;
@@ -83,13 +83,13 @@ export class FakeLinkStore {
         this.snapshot = undefined;
         return [];
       case DELETE_LINKS_SQL.trim(): {
-        const [domain, domainId, linkedDomain, linkedDomainId, scope, scopeId] = params;
+        const [service, serviceId, linkedService, linkedServiceId, scope, scopeId] = params;
         const matches = (row: LinkRow) =>
-          row.domain === domain &&
-          row.domain_id === domainId &&
-          row.linked_domain === linkedDomain &&
-          row.linked_domain !== IDX_DOMAIN &&
-          (linkedDomainId === null || row.linked_domain_id === linkedDomainId) &&
+          row.service === service &&
+          row.service_id === serviceId &&
+          row.linked_service === linkedService &&
+          row.linked_service !== IDX_SERVICE &&
+          (linkedServiceId === null || row.linked_service_id === linkedServiceId) &&
           (scope === null || row.scope === scope) &&
           (scopeId === null || row.scope_id === scopeId);
         const deleted = this.links.filter(matches);

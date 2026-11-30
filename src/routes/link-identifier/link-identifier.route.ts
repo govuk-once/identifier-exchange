@@ -1,23 +1,23 @@
 import { z } from 'zod';
 import { apiErrorResponse } from '../../api/errors.js';
-import { IDX_DOMAIN } from '../../db/linked-identifiers/linked-identifier.js';
+import { IDX_SERVICE } from '../../db/linked-identifiers/linked-identifier.js';
 import { defineRoute } from './../define-route.js';
 
-// Anchor rows (linked_domain 'idx') are only ever created by the link query.
+// Anchor rows (linked_service 'idx') are only ever created by the link query.
 const notIdx = (field: string) =>
   z
     .string()
     .min(1)
-    .refine((value) => value !== IDX_DOMAIN, {
-      message: `${field} cannot be ${IDX_DOMAIN}: anchors are created by the API`,
+    .refine((value) => value !== IDX_SERVICE, {
+      message: `${field} cannot be ${IDX_SERVICE}: anchors are created by the API`,
     });
 
 // 1. Input validation schemas
 export const linkIdentifierRequestBody = z.object({
-  domain: notIdx('domain'),
-  domainId: z.uuid({ message: 'domainId must be a valid UUID' }),
-  linkedDomain: notIdx('linkedDomain'),
-  linkedDomainId: z.uuid({ message: 'linkedDomainId must be a valid UUID' }),
+  service: notIdx('service'),
+  serviceId: z.uuid({ message: 'serviceId must be a valid UUID' }),
+  linkedService: notIdx('linkedService'),
+  linkedServiceId: z.uuid({ message: 'linkedServiceId must be a valid UUID' }),
   scope: z.string().min(1).optional(),
   scopeId: z.string().min(1).optional(),
   /**
@@ -34,10 +34,10 @@ export type LinkIdentifierRequest = z.infer<typeof linkIdentifierRequestBody>;
 // 2. Output response schemas
 export const linkedIdentifierResponse = z.object({
   id: z.uuid(),
-  domain: z.string(),
-  domainId: z.uuid(),
-  linkedDomain: z.string(),
-  linkedDomainId: z.uuid(),
+  service: z.string(),
+  serviceId: z.uuid(),
+  linkedService: z.string(),
+  linkedServiceId: z.uuid(),
   scope: z.string().nullable(),
   scopeId: z.string().nullable(),
   idxId: z.uuid().nullable(),

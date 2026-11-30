@@ -7,10 +7,10 @@ const DVLA_ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
 const row = (overrides: Partial<LinkedIdentifierDSQL> = {}): LinkedIdentifierDSQL => ({
   id: '0f0e0d0c-0b0a-4909-8807-060504030201',
-  domain: 'App',
-  domain_id: APP_ID,
-  linked_domain: 'DVLA',
-  linked_domain_id: DVLA_ID,
+  service: 'App',
+  service_id: APP_ID,
+  linked_service: 'DVLA',
+  linked_service_id: DVLA_ID,
   scope: 'device',
   scope_id: 'device-1234',
   idx_id: IDX_ID,
@@ -22,10 +22,10 @@ describe('toLinkedIdentifier', () => {
   test('maps every snake_case column to its camelCase field', () => {
     expect(toLinkedIdentifier(row())).toEqual({
       id: '0f0e0d0c-0b0a-4909-8807-060504030201',
-      domain: 'App',
-      domainId: APP_ID,
-      linkedDomain: 'DVLA',
-      linkedDomainId: DVLA_ID,
+      service: 'App',
+      serviceId: APP_ID,
+      linkedService: 'DVLA',
+      linkedServiceId: DVLA_ID,
       scope: 'device',
       scopeId: 'device-1234',
       idxId: IDX_ID,
@@ -36,8 +36,8 @@ describe('toLinkedIdentifier', () => {
   test('keeps a null scope, scopeId and idxId as null (an idx anchor row)', () => {
     const dto = toLinkedIdentifier(
       row({
-        linked_domain: 'idx',
-        linked_domain_id: IDX_ID,
+        linked_service: 'idx',
+        linked_service_id: IDX_ID,
         scope: null,
         scope_id: null,
         idx_id: null,

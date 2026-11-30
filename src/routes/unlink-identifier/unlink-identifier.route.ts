@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiErrorResponse } from '../../api/errors.js';
-import { IDX_DOMAIN } from '../../db/linked-identifiers/linked-identifier.js';
+import { IDX_SERVICE } from '../../db/linked-identifiers/linked-identifier.js';
 import { defineRoute } from './../define-route.js';
 
 // idx anchors are never removed by an unlink, even with their last link.
@@ -8,26 +8,26 @@ const notIdx = (field: string) =>
   z
     .string()
     .min(1)
-    .refine((value) => value !== IDX_DOMAIN, {
-      message: `${field} cannot be ${IDX_DOMAIN}: anchors cannot be unlinked`,
+    .refine((value) => value !== IDX_SERVICE, {
+      message: `${field} cannot be ${IDX_SERVICE}: anchors cannot be unlinked`,
     });
 
 // 1. Input validation schemas
 export const unlinkIdentifierPathParams = z.object({
-  domain: notIdx('domain'),
-  domainId: z.uuid({ message: 'domainId must be a valid UUID' }),
-  linkedDomain: notIdx('linkedDomain'),
+  service: notIdx('service'),
+  serviceId: z.uuid({ message: 'serviceId must be a valid UUID' }),
+  linkedService: notIdx('linkedService'),
 });
 
 /**
  * Optional narrowing of which links to remove. API Gateway paths cannot have
  * optional segments, so these are query parameters. An omitted one matches
- * any value: without linkedDomainId every link from the identifier to
- * linkedDomain is removed.
+ * any value: without linkedServiceId every link from the identifier to
+ * linkedService is removed.
  */
 export const unlinkIdentifierQueryParams = z
   .object({
-    linkedDomainId: z.uuid({ message: 'linkedDomainId must be a valid UUID' }).optional(),
+    linkedServiceId: z.uuid({ message: 'linkedServiceId must be a valid UUID' }).optional(),
     scope: z.string().min(1).optional(),
     scopeId: z.string().min(1).optional(),
   })
@@ -48,7 +48,7 @@ export type UnlinkIdentifierResponse = z.infer<typeof unlinkIdentifierSuccessRes
 export const unlinkIdentifierRoute = defineRoute({
   operationId: 'unlinkIdentifier',
   method: 'DELETE',
-  path: '/unlink/{domain}/{domainId}/{linkedDomain}',
+  path: '/unlink/{service}/{serviceId}/{linkedService}',
   summary: 'Remove links between identifiers, idempotently',
   handler: {
     entry: 'src/unlink-identifier/unlink-identifier.handler.ts',

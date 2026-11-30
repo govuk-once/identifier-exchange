@@ -9,7 +9,7 @@ import {
   unlinkIdentifierQueryParams,
 } from '../unlink-identifier/unlink-identifier.route.js';
 
-// DELETE /unlink/{domain}/{domainId}/{linkedDomain}: hard-deletes the
+// DELETE /unlink/{service}/{serviceId}/{linkedService}: hard-deletes the
 // matching links and their attributes, always keeping the idx anchor.
 // Idempotent: 200 whether or not anything matched.
 
@@ -37,8 +37,9 @@ export const handler = createApiHandler(
     );
 
     logger.info(removedLinkIds.length > 0 ? 'Links removed' : 'No matching link', {
-      domain: input.domain,
-      linkedDomain: input.linkedDomain,
+      // 'service' is a reserved Powertools Logger key and would be dropped.
+      sourceService: input.service,
+      linkedService: input.linkedService,
       removedLinkIds,
     });
     const body: UnlinkIdentifierResponse = { unlinked: true };

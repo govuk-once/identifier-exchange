@@ -12,13 +12,13 @@
     }
   ],
   "paths": {
-    "/exchange/{domain}/{domainId}/{linkedDomain}": {
+    "/exchange/{service}/{serviceId}/{linkedService}": {
       "get": {
         "operationId": "exchangeIdentifier",
-        "summary": "Exchange an identifier for its linked identifier(s) in another domain",
+        "summary": "Exchange an identifier for its linked identifier(s) in another service",
         "parameters": [
           {
-            "name": "domain",
+            "name": "service",
             "in": "path",
             "required": true,
             "schema": {
@@ -27,7 +27,7 @@
             }
           },
           {
-            "name": "domainId",
+            "name": "serviceId",
             "in": "path",
             "required": true,
             "schema": {
@@ -37,7 +37,7 @@
             }
           },
           {
-            "name": "linkedDomain",
+            "name": "linkedService",
             "in": "path",
             "required": true,
             "schema": {
@@ -48,21 +48,21 @@
         ],
         "responses": {
           "200": {
-            "description": "Linked identifier(s) in linkedDomain found in the caller’s idx_id group",
+            "description": "Linked identifier(s) in linkedService found in the caller’s idx_id group",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "domain": {
+                    "service": {
                       "type": "string"
                     },
-                    "domainId": {
+                    "serviceId": {
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "linkedDomain": {
+                    "linkedService": {
                       "type": "string"
                     },
                     "linkedIdentifiers": {
@@ -76,18 +76,18 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "domain": {
+                          "service": {
                             "type": "string"
                           },
-                          "domainId": {
+                          "serviceId": {
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "linkedDomain": {
+                          "linkedService": {
                             "type": "string"
                           },
-                          "linkedDomainId": {
+                          "linkedServiceId": {
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -116,7 +116,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "exchangedDomain": {
+                          "exchangedService": {
                             "type": "string"
                           },
                           "attributes": {
@@ -153,16 +153,16 @@
                         },
                         "required": [
                           "id",
-                          "domain",
-                          "domainId",
-                          "linkedDomain",
-                          "linkedDomainId",
+                          "service",
+                          "serviceId",
+                          "linkedService",
+                          "linkedServiceId",
                           "scope",
                           "scopeId",
                           "idxId",
                           "createdAt",
                           "exchangedId",
-                          "exchangedDomain",
+                          "exchangedService",
                           "attributes"
                         ],
                         "additionalProperties": false
@@ -170,9 +170,9 @@
                     }
                   },
                   "required": [
-                    "domain",
-                    "domainId",
-                    "linkedDomain",
+                    "service",
+                    "serviceId",
+                    "linkedService",
                     "linkedIdentifiers"
                   ],
                   "additionalProperties": false
@@ -277,7 +277,7 @@
             }
           },
           "404": {
-            "description": "The identifier has no idx_id group, or no link to linkedDomain",
+            "description": "The identifier has no idx_id group, or no link to linkedService",
             "content": {
               "application/json": {
                 "schema": {
@@ -354,20 +354,20 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "domain": {
+                  "service": {
                     "type": "string",
                     "minLength": 1
                   },
-                  "domainId": {
+                  "serviceId": {
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
-                  "linkedDomain": {
+                  "linkedService": {
                     "type": "string",
                     "minLength": 1
                   },
-                  "linkedDomainId": {
+                  "linkedServiceId": {
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -396,10 +396,10 @@
                   }
                 },
                 "required": [
-                  "domain",
-                  "domainId",
-                  "linkedDomain",
-                  "linkedDomainId"
+                  "service",
+                  "serviceId",
+                  "linkedService",
+                  "linkedServiceId"
                 ],
                 "additionalProperties": false
               }
@@ -419,18 +419,18 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "domain": {
+                    "service": {
                       "type": "string"
                     },
-                    "domainId": {
+                    "serviceId": {
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "linkedDomain": {
+                    "linkedService": {
                       "type": "string"
                     },
-                    "linkedDomainId": {
+                    "linkedServiceId": {
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -457,10 +457,10 @@
                   },
                   "required": [
                     "id",
-                    "domain",
-                    "domainId",
-                    "linkedDomain",
-                    "linkedDomainId",
+                    "service",
+                    "serviceId",
+                    "linkedService",
+                    "linkedServiceId",
                     "scope",
                     "scopeId",
                     "idxId",
@@ -483,18 +483,18 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "domain": {
+                    "service": {
                       "type": "string"
                     },
-                    "domainId": {
+                    "serviceId": {
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "linkedDomain": {
+                    "linkedService": {
                       "type": "string"
                     },
-                    "linkedDomainId": {
+                    "linkedServiceId": {
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -521,10 +521,10 @@
                   },
                   "required": [
                     "id",
-                    "domain",
-                    "domainId",
-                    "linkedDomain",
-                    "linkedDomainId",
+                    "service",
+                    "serviceId",
+                    "linkedService",
+                    "linkedServiceId",
                     "scope",
                     "scopeId",
                     "idxId",
@@ -666,13 +666,13 @@
         }
       }
     },
-    "/unlink/{domain}/{domainId}/{linkedDomain}": {
+    "/unlink/{service}/{serviceId}/{linkedService}": {
       "delete": {
         "operationId": "unlinkIdentifier",
         "summary": "Remove links between identifiers, idempotently",
         "parameters": [
           {
-            "name": "domain",
+            "name": "service",
             "in": "path",
             "required": true,
             "schema": {
@@ -681,7 +681,7 @@
             }
           },
           {
-            "name": "domainId",
+            "name": "serviceId",
             "in": "path",
             "required": true,
             "schema": {
@@ -691,7 +691,7 @@
             }
           },
           {
-            "name": "linkedDomain",
+            "name": "linkedService",
             "in": "path",
             "required": true,
             "schema": {
@@ -700,7 +700,7 @@
             }
           },
           {
-            "name": "linkedDomainId",
+            "name": "linkedServiceId",
             "in": "query",
             "required": false,
             "schema": {

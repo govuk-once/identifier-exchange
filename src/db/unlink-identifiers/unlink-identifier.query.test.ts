@@ -20,7 +20,7 @@ const row = (id: string, fields: Partial<LinkRow>): LinkRow => ({
   ...fields,
 });
 
-const anchor = row('anchor', { linked_domain: 'IdX', linked_domain_id: IDX_ID, idx_id: null });
+const anchor = row('anchor', { linked_domain: 'idx', linked_domain_id: IDX_ID, idx_id: null });
 const dvla = row('dvla-link', {});
 const hmrc = row('hmrc-link', { linked_domain: 'hmrc', linked_domain_id: HMRC_ID });
 
@@ -134,13 +134,13 @@ describe('unlinkIdentifier', () => {
     expect(del?.params).toEqual(['app', APP_ID, 'dvla', null, 'device', null]);
   });
 
-  test('never deletes IdX anchor rows', async () => {
+  test('never deletes idx anchor rows', async () => {
     store.links = [anchor, dvla];
 
-    const result = await unlink({ linkedDomain: 'IdX' });
+    const result = await unlink({ linkedDomain: 'idx' });
 
     expect(result).toEqual({ removedLinkIds: [] });
     expect(store.links).toEqual([anchor, dvla]);
-    expect(DELETE_LINKS_SQL).toContain("linked_domain <> 'IdX'");
+    expect(DELETE_LINKS_SQL).toContain("linked_domain <> 'idx'");
   });
 });

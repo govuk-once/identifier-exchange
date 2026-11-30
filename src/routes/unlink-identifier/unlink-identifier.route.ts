@@ -3,7 +3,7 @@ import { apiErrorResponse } from '../../api/errors.js';
 import { IDX_DOMAIN } from '../../db/linked-identifiers/linked-identifier.js';
 import { defineRoute } from './../define-route.js';
 
-// IdX anchors are never removed by an unlink, even with their last link.
+// idx anchors are never removed by an unlink, even with their last link.
 const notIdx = (field: string) =>
   z
     .string()

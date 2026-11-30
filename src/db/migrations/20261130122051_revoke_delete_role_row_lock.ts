@@ -14,7 +14,7 @@ import { ROLE_NAME as DELETE_ROLE } from './20261126154805_add_delete_role.js';
 // - DDL cannot take bind parameters: use sql.identifier() for names.
 // - Identity columns and sequences need an explicit CACHE of 1 or >= 65536.
 //
-// Undoes 20261127141418_grant_delete_role_row_lock. Unlink keeps IdX anchors,
+// Undoes 20261127141418_grant_delete_role_row_lock. Unlink keeps idx anchors,
 // so it no longer locks them with SELECT ... FOR UPDATE, and delete_role goes
 // back to SELECT, DELETE only. GRANT and REVOKE are idempotent, so a re-run
 // is safe.

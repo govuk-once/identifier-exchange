@@ -33,10 +33,10 @@ describe('toLinkedIdentifier', () => {
     });
   });
 
-  test('keeps a null scope, scopeId and idxId as null (an IdX anchor row)', () => {
+  test('keeps a null scope, scopeId and idxId as null (an idx anchor row)', () => {
     const dto = toLinkedIdentifier(
       row({
-        linked_domain: 'IdX',
+        linked_domain: 'idx',
         linked_domain_id: IDX_ID,
         scope: null,
         scope_id: null,

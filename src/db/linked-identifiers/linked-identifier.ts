@@ -1,8 +1,8 @@
-/** linked_domain of IdX anchor rows, whose linked_domain_id is the idx_id. */
+/** linked_domain of idx anchor rows, whose linked_domain_id is the idx_id. */
 export const IDX_DOMAIN = 'idx';
 
 /**
- * Domains whose identifiers are anchored: linking one mints an IdX anchor
+ * Domains whose identifiers are anchored: linking one mints an idx anchor
  * (and so an idx_id) for it if it does not have one yet.
  */
 export const ANCHORING_DOMAINS = ['app', 'web'] as const;
@@ -19,7 +19,7 @@ export interface LinkedIdentifierDSQL {
   linked_domain_id: string;
   scope: string | null;
   scope_id: string | null;
-  /** NULL on IdX anchor rows (linked_domain = 'IdX'). */
+  /** NULL on idx anchor rows (linked_domain = 'idx'). */
   idx_id: string | null;
   created_at: Date | string;
 }
@@ -33,7 +33,7 @@ export interface LinkedIdentifier {
   linkedDomainId: string;
   scope: string | null;
   scopeId: string | null;
-  /** Null on IdX anchor rows (linkedDomain = 'IdX'). */
+  /** Null on idx anchor rows (linkedDomain = 'idx'). */
   idxId: string | null;
   /** ISO 8601, UTC. */
   createdAt: string;

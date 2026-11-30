@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { createApiHandler, nullAsEmpty } from '../../api/create-api-handler.js';
 import { requireEnvVars } from '../../api/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
-import { unlinkIdentifier } from '../../db/linked-identifiers/unlink-identifier.query.js';
+import { unlinkIdentifier } from '../../db/unlink-identifiers/unlink-identifier.query.js';
 import {
   type UnlinkIdentifierResponse,
   unlinkIdentifierPathParams,
@@ -10,7 +10,7 @@ import {
 } from '../unlink-identifier/unlink-identifier.route.js';
 
 // DELETE /unlink/{domain}/{domainId}/{linkedDomain}: hard-deletes the
-// matching links and their attributes, always keeping the IdX anchor.
+// matching links and their attributes, always keeping the idx anchor.
 // Idempotent: 200 whether or not anything matched.
 
 const { CLUSTER_ENDPOINT } = requireEnvVars('CLUSTER_ENDPOINT');

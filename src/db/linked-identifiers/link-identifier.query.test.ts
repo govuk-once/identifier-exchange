@@ -18,7 +18,7 @@ describe('LINK_IDENTIFIER_SQL', () => {
     const indexes = squash(schema);
 
     expect(sql).toContain("ON CONFLICT (domain, domain_id) WHERE linked_domain = 'idx' DO NOTHING");
-    expect(indexes).toContain("(domain, domain_id) WHERE linked_domain = 'IdX'");
+    expect(indexes).toContain("(domain, domain_id) WHERE linked_domain = 'idx'");
 
     const linkColumns =
       "domain, domain_id, linked_domain, linked_domain_id, COALESCE(scope, ''), COALESCE(scope_id, '')";

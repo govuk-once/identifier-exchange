@@ -43,13 +43,13 @@ export const attributeColumns = (id: string, name: string) => ({
 });
 
 describe('EXCHANGE_IDENTIFIER_SQL', () => {
-  test('resolves the group from either side of a link and from an IdX anchor', () => {
+  test('resolves the group from either side of a link and from an idx anchor', () => {
     const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
     expect(sql).toContain(
       '(domain = $1 AND domain_id = $2) OR (linked_domain = $1 AND linked_domain_id = $2)',
     );
     expect(sql).toContain(
-      "SELECT linked_domain_id AS idx_id FROM linked_identifiers WHERE domain = $1 AND domain_id = $2 AND linked_domain = 'IdX'",
+      "SELECT linked_domain_id AS idx_id FROM linked_identifiers WHERE domain = $1 AND domain_id = $2 AND linked_domain = 'idx'",
     );
   });
 

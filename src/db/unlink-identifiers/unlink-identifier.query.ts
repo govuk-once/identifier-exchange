@@ -19,7 +19,7 @@ export interface UnlinkIdentifierResult {
 }
 
 // An omitted optional parameter (NULL) matches any value. linked_domain <>
-// IdX keeps anchor rows out even if validation were bypassed.
+// idx keeps anchor rows out even if validation were bypassed.
 export const DELETE_LINKS_SQL = `
 DELETE FROM linked_identifiers
 WHERE domain = $1::text
@@ -36,7 +36,7 @@ export const DELETE_ATTRIBUTES_SQL = `
 DELETE FROM identifier_attributes WHERE linked_identifier_id = ANY($1::uuid[])`;
 
 /**
- * Hard-deletes the matching links and their identifier_attributes. The IdX
+ * Hard-deletes the matching links and their identifier_attributes. The idx
  * anchor is always kept, even when its last link goes: a later re-link then
  * gets the same idx_id, and downstream (UDP) data held against it stays
  * reachable. Removing an anchor needs a full purge, not an unlink.

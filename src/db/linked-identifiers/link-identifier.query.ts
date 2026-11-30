@@ -33,7 +33,7 @@ const ANCHORING = ANCHORING_DOMAINS.map(sqlLiteral).join(', ');
 /**
  * One round trip that, in a single statement:
  *
- * 1. for an anchoring domain, inserts an IdX anchor for (domain, domain_id)
+ * 1. for an anchoring domain, inserts an idx anchor for (domain, domain_id)
  *    with the minted idx_id ($7), unless one already exists;
  * 2. resolves the idx_id from the new anchor or the existing one (NULL for a
  *    non-anchoring domain with no anchor);
@@ -98,7 +98,7 @@ LIMIT 1
 `;
 
 /**
- * Links two identifiers, minting an IdX anchor first when the domain is an
+ * Links two identifiers, minting an idx anchor first when the domain is an
  * anchoring one (see LINK_IDENTIFIER_SQL). Idempotent: run it in a
  * transaction, with `mintedIdxId` a fresh UUID per attempt.
  */

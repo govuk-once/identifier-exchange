@@ -1,8 +1,8 @@
 -- linked_identifiers: relationships between identifiers across domains
--- (App, Web, DVLA, HMRC, UDP, IdX, ...) with an optional scope qualifier
+-- (App, Web, DVLA, HMRC, UDP, idx, ...) with an optional scope qualifier
 -- (scope / scope_id, e.g. a device).
 --
--- Anchor rows (linked_domain = 'IdX') give a domain identifier its idx_id
+-- Anchor rows (linked_domain = 'idx') give a domain identifier its idx_id
 -- (held in linked_domain_id); other rows point back to it through idx_id,
 -- which is NULL on the anchor rows themselves.
 --
@@ -23,11 +23,11 @@ CREATE TABLE IF NOT EXISTS linked_identifiers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- At most one IdX anchor per (domain, domain_id); non-anchor rows are not
+-- At most one idx anchor per (domain, domain_id); non-anchor rows are not
 -- covered, so one identifier can link to many other domains.
 CREATE UNIQUE INDEX ASYNC IF NOT EXISTS idx_linked_identifiers_anchor
 ON linked_identifiers (domain, domain_id)
-WHERE linked_domain = 'IdX';
+WHERE linked_domain = 'idx';
 
 -- No duplicate links. COALESCE makes a NULL scope / scope_id match another
 -- NULL, so an unscoped link can't be inserted twice.

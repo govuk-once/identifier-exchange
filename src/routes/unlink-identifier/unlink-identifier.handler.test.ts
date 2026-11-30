@@ -2,7 +2,7 @@ import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { apiErrorResponse } from '../../api/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
-import type { LinkRow } from '../../db/linked-identifiers/unlink-identifier.testing.js';
+import type { LinkRow } from '../../db/unlink-identifiers/unlink-identifier.testing.js';
 import { unlinkIdentifierSuccessResponse } from '../unlink-identifier/unlink-identifier.route.js';
 
 const APP_ID = '11111111-1111-4111-8111-111111111111';
@@ -15,7 +15,7 @@ const HMRC_ID = '44444444-4444-4444-8444-444444444444';
 const db = vi.hoisted(async () => {
   process.env['CLUSTER_ENDPOINT'] = 'cluster.dsql.eu-west-2.on.aws';
   const { FakeLinkStore } =
-    await import('../../db/linked-identifiers/unlink-identifier.testing.js');
+    await import('../../db/unlink-identifiers/unlink-identifier.testing.js');
   const holder = { store: new FakeLinkStore() };
   // A stable pool whose calls go to the current store.
   const pool = {
@@ -32,7 +32,7 @@ vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
 
 const { handler } = await import('./unlink-identifier.handler.js');
 const { FakeLinkStore, pgError } =
-  await import('../../db/linked-identifiers/unlink-identifier.testing.js');
+  await import('../../db/unlink-identifiers/unlink-identifier.testing.js');
 const { holder, pool, createDsqlClients } = await db;
 
 const lambdaContext = { awsRequestId: 'aws-request-1' } as Context;
@@ -62,7 +62,7 @@ const row = (id: string, fields: Partial<LinkRow> = {}): LinkRow => ({
   idx_id: IDX_ID,
   ...fields,
 });
-const anchor = row('anchor', { linked_domain: 'IdX', linked_domain_id: IDX_ID, idx_id: null });
+const anchor = row('anchor', { linked_domain: 'idx', linked_domain_id: IDX_ID, idx_id: null });
 const hmrc = row('hmrc-link', { linked_domain: 'hmrc', linked_domain_id: HMRC_ID });
 
 const store = () => holder.store;
@@ -93,7 +93,7 @@ describe('unlinkIdentifier handler', () => {
       expect(store().attributes).toEqual([]);
     });
 
-    test('keeps the IdX anchor when the final link is removed', async () => {
+    test('keeps the idx anchor when the final link is removed', async () => {
       store().links = [anchor, row('dvla-link')];
 
       const result = await handler(event(path), lambdaContext);
@@ -139,14 +139,14 @@ describe('unlinkIdentifier handler', () => {
       [{ ...path, domainId: 'not-a-uuid' }, null, 'domainId: domainId must be a valid UUID'],
       [path, { linkedDomainId: 'nope' }, 'linkedDomainId: linkedDomainId must be a valid UUID'],
       [
-        { ...path, linkedDomain: 'IdX' },
+        { ...path, linkedDomain: 'idx' },
         null,
-        'linkedDomain: linkedDomain cannot be IdX: anchors cannot be unlinked',
+        'linkedDomain: linkedDomain cannot be idx: anchors cannot be unlinked',
       ],
       [
-        { ...path, domain: 'IdX' },
+        { ...path, domain: 'idx' },
         null,
-        'domain: domain cannot be IdX: anchors cannot be unlinked',
+        'domain: domain cannot be idx: anchors cannot be unlinked',
       ],
       [path, { scopeId: 'd-1' }, 'scopeId: scopeId needs scope'],
       [path, { scope: '' }, expect.stringMatching(/^scope:/)],

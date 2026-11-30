@@ -18,7 +18,7 @@ import {
  * $1 = caller domain, $2 = caller domain_id, $3 = target domain.
  *
  * caller_group finds the idx_id either from a link row the caller is on (Case
- * A, either side) or from the caller's IdX anchor row, whose linked_domain_id
+ * A, either side) or from the caller's idx anchor row, whose linked_domain_id
  * is the idx_id (Case B). Anchor rows have a NULL idx_id, so they never join
  * to the group and the idx_id is never "exchanged" as an identifier.
  */
@@ -36,7 +36,7 @@ WITH caller_group AS (
     FROM linked_identifiers
     WHERE domain = $1
       AND domain_id = $2
-      AND linked_domain = 'IdX'
+      AND linked_domain = 'idx'
 )
 SELECT
     li.id,

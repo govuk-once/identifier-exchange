@@ -132,7 +132,7 @@ describe('linkIdentifier handler', () => {
     expect(mocks.pool.connect).not.toHaveBeenCalled();
   });
 
-  test('refuses to link to IdX directly', async () => {
+  test('refuses to link to idx directly', async () => {
     const result = await handler(event({ ...request, linkedDomain: 'idx' }), lambdaContext);
 
     expect(result.statusCode).toBe(400);

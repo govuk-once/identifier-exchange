@@ -3,7 +3,7 @@ import { apiErrorResponse } from '../../api/errors.js';
 import { IDX_DOMAIN } from '../../db/linked-identifiers/linked-identifier.js';
 import { defineRoute } from './../define-route.js';
 
-// Anchor rows (linked_domain 'IdX') are only ever created by the link query.
+// Anchor rows (linked_domain 'idx') are only ever created by the link query.
 const notIdx = (field: string) =>
   z
     .string()

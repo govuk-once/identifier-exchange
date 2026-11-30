@@ -10,7 +10,7 @@ import { linkIdentifier } from '../../db/linked-identifiers/link-identifier.quer
 import { linkIdentifierRequestBody } from './link-identifier.route.js';
 
 // PUT /link: links a domain identifier to another domain's identifier,
-// minting an IdX anchor for anchoring domains, and saves any attributes
+// minting an idx anchor for anchoring domains, and saves any attributes
 // encrypted. Idempotent: 201 when the link is new, 200 when it existed.
 
 const { CLUSTER_ENDPOINT, DATA_ENCRYPTION_KEY_ARN } = requireEnvVars(

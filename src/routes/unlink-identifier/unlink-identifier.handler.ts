@@ -1,17 +1,17 @@
 import { z } from 'zod';
-import { createApiHandler, nullAsEmpty } from '../api/create-api-handler.js';
-import { requireEnvVars } from '../api/require-env-vars.js';
-import { createDsqlClients } from '../db/dsql-clients.js';
-import { unlinkIdentifier } from '../db/linked-identifiers/unlink-identifier.query.js';
+import { createApiHandler, nullAsEmpty } from '../../api/create-api-handler.js';
+import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createDsqlClients } from '../../db/dsql-clients.js';
+import { unlinkIdentifier } from '../../db/linked-identifiers/unlink-identifier.query.js';
 import {
   type UnlinkIdentifierResponse,
   unlinkIdentifierPathParams,
   unlinkIdentifierQueryParams,
-} from '../routes/unlink-identifier.route.js';
+} from '../unlink-identifier/unlink-identifier.route.js';
 
 // DELETE /unlink/{domain}/{domainId}/{linkedDomain}: hard-deletes the
-// matching links and their attributes, and the IdX anchor with its last
-// link. Idempotent: 200 whether or not anything matched.
+// matching links and their attributes, always keeping the IdX anchor.
+// Idempotent: 200 whether or not anything matched.
 
 const { CLUSTER_ENDPOINT } = requireEnvVars('CLUSTER_ENDPOINT');
 
@@ -32,7 +32,7 @@ export const handler = createApiHandler(
 
     // Retried as a whole on OCC conflicts and transient errors; a retry
     // starts from a fresh snapshot, so it deletes only what is still there.
-    const { removedLinkIds, anchorDeleted } = await runInTransaction(dsql.deleteClient, (tx) =>
+    const { removedLinkIds } = await runInTransaction(dsql.deleteClient, (tx) =>
       unlinkIdentifier(tx, input),
     );
 
@@ -40,9 +40,8 @@ export const handler = createApiHandler(
       domain: input.domain,
       linkedDomain: input.linkedDomain,
       removedLinkIds,
-      anchorDeleted,
     });
-    const body: UnlinkIdentifierResponse = { unlinked: true, anchorDeleted };
+    const body: UnlinkIdentifierResponse = { unlinked: true };
     return { statusCode: 200, body };
   },
   {

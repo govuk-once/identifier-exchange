@@ -1,15 +1,15 @@
 import { z } from 'zod';
-import { apiErrorResponse } from '../api/errors.js';
-import { IDX_DOMAIN } from '../db/linked-identifiers/linked-identifier.js';
-import { defineRoute } from './define-route.js';
+import { apiErrorResponse } from '../../api/errors.js';
+import { IDX_DOMAIN } from '../../db/linked-identifiers/linked-identifier.js';
+import { defineRoute } from './../define-route.js';
 
-// IdX anchors are removed with their last link, never unlinked directly.
+// IdX anchors are never removed by an unlink, even with their last link.
 const notIdx = (field: string) =>
   z
     .string()
     .min(1)
     .refine((value) => value !== IDX_DOMAIN, {
-      message: `${field} cannot be ${IDX_DOMAIN}: anchors are removed by the API`,
+      message: `${field} cannot be ${IDX_DOMAIN}: anchors cannot be unlinked`,
     });
 
 // 1. Input validation schemas
@@ -40,8 +40,6 @@ export const unlinkIdentifierQueryParams = z
 export const unlinkIdentifierSuccessResponse = z.object({
   /** Always true: no matching link exists after the call. */
   unlinked: z.literal(true),
-  /** True when this call removed the last link and so the IdX anchor. */
-  anchorDeleted: z.boolean(),
 });
 
 export type UnlinkIdentifierResponse = z.infer<typeof unlinkIdentifierSuccessResponse>;
@@ -53,7 +51,7 @@ export const unlinkIdentifierRoute = defineRoute({
   path: '/unlink/{domain}/{domainId}/{linkedDomain}',
   summary: 'Remove links between identifiers, idempotently',
   handler: {
-    entry: 'src/handlers/unlink-identifier.handler.ts',
+    entry: 'src/unlink-identifier/unlink-identifier.handler.ts',
     databaseAccess: 'delete',
   },
   request: {

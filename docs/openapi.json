@@ -741,14 +741,10 @@
                       "enum": [
                         true
                       ]
-                    },
-                    "anchorDeleted": {
-                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "unlinked",
-                    "anchorDeleted"
+                    "unlinked"
                   ],
                   "additionalProperties": false
                 }

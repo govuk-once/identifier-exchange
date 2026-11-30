@@ -1,9 +1,9 @@
 import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { apiErrorResponse } from '../api/errors.js';
-import type * as DsqlClientsModule from '../db/dsql-clients.js';
-import type { LinkRow } from '../db/linked-identifiers/unlink-identifier.testing.js';
-import { unlinkIdentifierSuccessResponse } from '../routes/unlink-identifier.route.js';
+import { apiErrorResponse } from '../../api/errors.js';
+import type * as DsqlClientsModule from '../../db/dsql-clients.js';
+import type { LinkRow } from '../../db/linked-identifiers/unlink-identifier.testing.js';
+import { unlinkIdentifierSuccessResponse } from '../unlink-identifier/unlink-identifier.route.js';
 
 const APP_ID = '11111111-1111-4111-8111-111111111111';
 const IDX_ID = '22222222-2222-4222-8222-222222222222';
@@ -14,7 +14,8 @@ const HMRC_ID = '44444444-4444-4444-8444-444444444444';
 // factory have to be in place first.
 const db = vi.hoisted(async () => {
   process.env['CLUSTER_ENDPOINT'] = 'cluster.dsql.eu-west-2.on.aws';
-  const { FakeLinkStore } = await import('../db/linked-identifiers/unlink-identifier.testing.js');
+  const { FakeLinkStore } =
+    await import('../../db/linked-identifiers/unlink-identifier.testing.js');
   const holder = { store: new FakeLinkStore() };
   // A stable pool whose calls go to the current store.
   const pool = {
@@ -24,14 +25,14 @@ const db = vi.hoisted(async () => {
   return { holder, pool, createDsqlClients: vi.fn(() => ({ deleteClient: pool })) };
 });
 
-vi.mock('../db/dsql-clients.js', async (importOriginal) => ({
+vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
   ...(await importOriginal<typeof DsqlClientsModule>()),
   createDsqlClients: (await db).createDsqlClients,
 }));
 
 const { handler } = await import('./unlink-identifier.handler.js');
 const { FakeLinkStore, pgError } =
-  await import('../db/linked-identifiers/unlink-identifier.testing.js');
+  await import('../../db/linked-identifiers/unlink-identifier.testing.js');
 const { holder, pool, createDsqlClients } = await db;
 
 const lambdaContext = { awsRequestId: 'aws-request-1' } as Context;
@@ -79,7 +80,7 @@ describe('unlinkIdentifier handler', () => {
   });
 
   describe('success', () => {
-    test('unlinks an existing link and its attributes, keeping the anchor', async () => {
+    test('unlinks an existing link and its attributes, keeping the anchor and other links', async () => {
       store().links = [anchor, row('dvla-link'), hmrc];
       store().attributes = [{ id: 'a1', linked_identifier_id: 'dvla-link', name: 'licence' }];
 
@@ -87,22 +88,19 @@ describe('unlinkIdentifier handler', () => {
 
       expect(result.statusCode).toBe(200);
       expect(result.headers).toEqual({ 'Content-Type': 'application/json' });
-      expect(unlinkIdentifierSuccessResponse.parse(body(result))).toEqual({
-        unlinked: true,
-        anchorDeleted: false,
-      });
+      expect(unlinkIdentifierSuccessResponse.parse(body(result))).toEqual({ unlinked: true });
       expect(store().links.map(({ id }) => id)).toEqual(['anchor', 'hmrc-link']);
       expect(store().attributes).toEqual([]);
     });
 
-    test('removes the IdX anchor with the final link', async () => {
+    test('keeps the IdX anchor when the final link is removed', async () => {
       store().links = [anchor, row('dvla-link')];
 
       const result = await handler(event(path), lambdaContext);
 
       expect(result.statusCode).toBe(200);
-      expect(body(result)).toEqual({ unlinked: true, anchorDeleted: true });
-      expect(store().links).toEqual([]);
+      expect(body(result)).toEqual({ unlinked: true });
+      expect(store().links).toEqual([anchor]);
     });
 
     test('returns 200 when the link is already absent', async () => {
@@ -111,7 +109,7 @@ describe('unlinkIdentifier handler', () => {
       const result = await handler(event(path, { linkedDomainId: DVLA_ID }), lambdaContext);
 
       expect(result.statusCode).toBe(200);
-      expect(body(result)).toEqual({ unlinked: true, anchorDeleted: false });
+      expect(body(result)).toEqual({ unlinked: true });
       expect(store().links).toEqual([anchor, hmrc]);
       expect(store().statementNames().at(-1)).toBe('COMMIT');
     });
@@ -123,7 +121,7 @@ describe('unlinkIdentifier handler', () => {
       const second = await handler(event(path), lambdaContext);
 
       expect([first.statusCode, second.statusCode]).toEqual([200, 200]);
-      expect(body(second)).toEqual({ unlinked: true, anchorDeleted: false });
+      expect(body(second)).toEqual({ unlinked: true });
     });
 
     test('passes the scope through to the query', async () => {
@@ -143,12 +141,12 @@ describe('unlinkIdentifier handler', () => {
       [
         { ...path, linkedDomain: 'IdX' },
         null,
-        'linkedDomain: linkedDomain cannot be IdX: anchors are removed by the API',
+        'linkedDomain: linkedDomain cannot be IdX: anchors cannot be unlinked',
       ],
       [
         { ...path, domain: 'IdX' },
         null,
-        'domain: domain cannot be IdX: anchors are removed by the API',
+        'domain: domain cannot be IdX: anchors cannot be unlinked',
       ],
       [path, { scopeId: 'd-1' }, 'scopeId: scopeId needs scope'],
       [path, { scope: '' }, expect.stringMatching(/^scope:/)],
@@ -190,7 +188,7 @@ describe('unlinkIdentifier handler', () => {
         const result = await handler(event(path), lambdaContext);
 
         expect(result.statusCode).toBe(200);
-        expect(body(result)).toEqual({ unlinked: true, anchorDeleted: true });
+        expect(body(result)).toEqual({ unlinked: true });
         expect(pool.connect).toHaveBeenCalledTimes(2);
         expect(
           store()
@@ -198,14 +196,12 @@ describe('unlinkIdentifier handler', () => {
             .filter((name) => name === 'BEGIN'),
         ).toHaveLength(2);
         expect(store().statementNames()).toContain('ROLLBACK');
-        expect(store().links).toEqual([]);
+        expect(store().links).toEqual([anchor]);
       },
     );
 
-    test('a retry after a concurrent unlink sees its deletion and removes the anchor', async () => {
-      // Two links; a concurrent request removes hmrc-link and commits first,
-      // so this request's first COMMIT conflicts on the locked anchor row.
-      store().links = [anchor, row('dvla-link'), hmrc];
+    test('a retry after a concurrent unlink of the same link finds it gone and returns 200', async () => {
+      store().links = [anchor, row('dvla-link')];
       let conflicted = false;
       store().fail = (sql) => {
         if (sql === 'COMMIT' && !conflicted) {
@@ -214,11 +210,13 @@ describe('unlinkIdentifier handler', () => {
         }
         return undefined;
       };
-      const rollback = store().connection.query;
+      // The other request committed its delete first, so it shows up once
+      // this one has rolled back.
+      const query = store().connection.query;
       store().connection.query = async (sql, params) => {
-        const result = await rollback(sql, params);
+        const result = await query(sql, params);
         if (sql === 'ROLLBACK') {
-          store().links = store().links.filter(({ id }) => id !== 'hmrc-link');
+          store().links = store().links.filter(({ id }) => id !== 'dvla-link');
         }
         return result;
       };
@@ -226,8 +224,9 @@ describe('unlinkIdentifier handler', () => {
       const result = await handler(event(path), lambdaContext);
 
       expect(result.statusCode).toBe(200);
-      expect(body(result)).toEqual({ unlinked: true, anchorDeleted: true });
-      expect(store().links).toEqual([]);
+      expect(body(result)).toEqual({ unlinked: true });
+      expect(pool.connect).toHaveBeenCalledTimes(2);
+      expect(store().links).toEqual([anchor]);
     });
 
     test('returns a generic 500 once retries are exhausted, leaving the data untouched', async () => {

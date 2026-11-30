@@ -14,21 +14,18 @@ import { ROLE_NAME as DELETE_ROLE } from './20261126154805_add_delete_role.js';
 // - DDL cannot take bind parameters: use sql.identifier() for names.
 // - Identity columns and sequences need an explicit CACHE of 1 or >= 65536.
 //
-// Lets delete_role run SELECT ... FOR UPDATE on linked_identifiers, which
-// Postgres allows only with UPDATE privilege. The unlink handler locks the
-// IdX anchor row that way: in DSQL, FOR UPDATE puts the row in the
-// transaction's commit-time conflict check, so two concurrent unlinks of the
-// last links of one anchor conflict (and one retries) instead of both seeing
-// another link remaining and leaving the anchor orphaned. The handler never
-// issues an UPDATE. GRANT and REVOKE are idempotent, so a re-run is safe.
+// Undoes 20261127141418_grant_delete_role_row_lock. Unlink keeps IdX anchors,
+// so it no longer locks them with SELECT ... FOR UPDATE, and delete_role goes
+// back to SELECT, DELETE only. GRANT and REVOKE are idempotent, so a re-run
+// is safe.
 
 const table = sql.identifier(LINKED_IDENTIFIERS);
 const deleteRole = sql.identifier(DELETE_ROLE);
 
 export async function up(db: MigrationDb): Promise<void> {
-  await db.execute(sql`GRANT UPDATE ON ${table} TO ${deleteRole}`);
+  await db.execute(sql`REVOKE UPDATE ON ${table} FROM ${deleteRole}`);
 }
 
 export async function down(db: MigrationDb): Promise<void> {
-  await db.execute(sql`REVOKE UPDATE ON ${table} FROM ${deleteRole}`);
+  await db.execute(sql`GRANT UPDATE ON ${table} TO ${deleteRole}`);
 }

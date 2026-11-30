@@ -4,7 +4,7 @@ import * as grantUserPermissions from './20261112101658_grant_user_permissions.j
 import * as createLinkedIdentifiers from './20261126141927_create_linked_identifiers.js';
 import * as createIdentifierAttributes from './20261126152208_create_identifier_attributes.js';
 import * as addDeleteRole from './20261126154805_add_delete_role.js';
-import * as grantDeleteRoleRowLock from './20261127141418_grant_delete_role_row_lock.js';
+import * as grantDeleteRoleRowLock from './20261130122051_revoke_delete_role_row_lock.js';
 
 /**
  * Every migration, in the order it applies. The Lambda bundle can't scan this

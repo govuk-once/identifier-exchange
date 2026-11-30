@@ -32,6 +32,15 @@ export interface IdentifierAttribute {
   createdAt: string;
 }
 
+/** An attribute as returned to callers: decrypted, without its data key. */
+export interface LinkedAttribute {
+  id: string;
+  name: string;
+  value: string;
+  /** ISO 8601, UTC. */
+  createdAt: string;
+}
+
 /** What to write to the value and data_key columns. */
 export interface EncryptedAttributeValue {
   value: string;

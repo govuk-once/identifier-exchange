@@ -5,14 +5,12 @@ import { NotFoundError } from '../../api/http-errors.js';
 import { requireEnvVars } from '../../api/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import { IdentifierAttributeDto } from '../../db/identifier-attributes/identifier-attribute.js';
-import {
-  decryptExchangedIdentifiers,
-  findExchangedIdentifiers,
-} from '../../db/linked-identifiers/exchange-identifier.query.js';
+import { findExchangedIdentifiers } from '../../db/linked-identifiers/exchange-identifier.query.js';
 import {
   type ExchangeIdentifierResponse,
   exchangeIdentifierPathParams,
 } from '../../routes/exchange-identifier/exchange-identifier.route.js';
+import { decryptExchangedIdentifierAttributes } from '../../db/identifier-attributes/utils.js';
 
 const { CLUSTER_ENDPOINT, DATA_ENCRYPTION_KEY_ARN } = requireEnvVars(
   'CLUSTER_ENDPOINT',
@@ -49,7 +47,7 @@ export const handler = createApiHandler(
     });
 
     // After the transaction, so no connection is held open during KMS calls.
-    const linkedIdentifiers = await decryptExchangedIdentifiers(links, (attribute) =>
+    const linkedIdentifiers = await decryptExchangedIdentifierAttributes(links, (attribute) =>
       attributeDto.decryptValue(attribute),
     );
 

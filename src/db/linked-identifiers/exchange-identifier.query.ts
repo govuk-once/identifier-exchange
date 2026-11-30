@@ -1,6 +1,5 @@
 import type { Queryable } from '../dsql-clients.js';
 import {
-  type EncryptedAttribute,
   type IdentifierAttribute,
   IdentifierAttributeDto,
 } from '../identifier-attributes/identifier-attribute.js';
@@ -85,15 +84,6 @@ export interface ExchangedIdentifier<TAttribute = IdentifierAttribute> extends L
   attributes: TAttribute[];
 }
 
-/** An attribute as returned to callers: decrypted, without its data key. */
-export interface LinkedAttribute {
-  id: string;
-  name: string;
-  value: string;
-  /** ISO 8601, UTC. */
-  createdAt: string;
-}
-
 export interface ExchangeIdentifierParams {
   domain: string;
   domainId: string;
@@ -149,22 +139,3 @@ export const findExchangedIdentifiers = async (
   const { rows } = await db.query(EXCHANGE_IDENTIFIER_SQL, [domain, domainId, linkedDomain]);
   return toExchangedIdentifiers(rows as unknown as ExchangeIdentifierRowDSQL[]);
 };
-
-/** Replaces each attribute's ciphertext with its plaintext and drops the data key. */
-export const decryptExchangedIdentifiers = (
-  links: readonly ExchangedIdentifier[],
-  decrypt: (attribute: EncryptedAttribute) => Promise<string>,
-): Promise<ExchangedIdentifier<LinkedAttribute>[]> =>
-  Promise.all(
-    links.map(async ({ attributes, ...link }) => ({
-      ...link,
-      attributes: await Promise.all(
-        attributes.map(async (attribute) => ({
-          id: attribute.id,
-          name: attribute.name,
-          value: await decrypt(attribute),
-          createdAt: attribute.createdAt,
-        })),
-      ),
-    })),
-  );

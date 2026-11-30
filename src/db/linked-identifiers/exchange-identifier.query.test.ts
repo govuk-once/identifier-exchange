@@ -2,7 +2,6 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   EXCHANGE_IDENTIFIER_SQL,
   type ExchangeIdentifierRowDSQL,
-  decryptExchangedIdentifiers,
   findExchangedIdentifiers,
   toExchangedIdentifiers,
 } from './exchange-identifier.query.js';
@@ -13,7 +12,9 @@ const IDX_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const LINK_1 = '0f0e0d0c-0b0a-4909-8807-060504030201';
 const LINK_2 = '1f0e0d0c-0b0a-4909-8807-060504030201';
 
-const row = (overrides: Partial<ExchangeIdentifierRowDSQL> = {}): ExchangeIdentifierRowDSQL => ({
+export const row = (
+  overrides: Partial<ExchangeIdentifierRowDSQL> = {},
+): ExchangeIdentifierRowDSQL => ({
   id: LINK_1,
   domain: 'App',
   domain_id: APP_ID,
@@ -33,7 +34,7 @@ const row = (overrides: Partial<ExchangeIdentifierRowDSQL> = {}): ExchangeIdenti
   ...overrides,
 });
 
-const attributeColumns = (id: string, name: string) => ({
+export const attributeColumns = (id: string, name: string) => ({
   attribute_id: id,
   attribute_name: name,
   attribute_value: `enc-${name}`,
@@ -121,31 +122,5 @@ describe('findExchangedIdentifiers', () => {
 
     expect(query).toHaveBeenCalledWith(EXCHANGE_IDENTIFIER_SQL, ['App', APP_ID, 'DVLA']);
     expect(links).toHaveLength(1);
-  });
-});
-
-describe('decryptExchangedIdentifiers', () => {
-  test('replaces ciphertext with plaintext and drops the data key', async () => {
-    const [link] = toExchangedIdentifiers([row(attributeColumns('a1', 'att1'))]);
-    const decrypt = vi.fn(async ({ value }: { value: string }) => value.replace('enc-', 'plain-'));
-
-    const [decrypted] = await decryptExchangedIdentifiers(link ? [link] : [], decrypt);
-
-    expect(decrypt).toHaveBeenCalledWith(
-      expect.objectContaining({ linkedIdentifierId: LINK_1, name: 'att1', dataKey: 'key-att1' }),
-    );
-    expect(decrypted?.attributes).toEqual([
-      { id: 'a1', name: 'att1', value: 'plain-att1', createdAt: '2026-11-26T12:30:00.000Z' },
-    ]);
-  });
-
-  test('fails if any attribute fails to decrypt', async () => {
-    const links = toExchangedIdentifiers([row(attributeColumns('a1', 'att1'))]);
-
-    await expect(
-      decryptExchangedIdentifiers(links, async () => {
-        throw new Error('InvalidCiphertextException');
-      }),
-    ).rejects.toThrow('InvalidCiphertextException');
   });
 });

@@ -51,7 +51,7 @@ export const unlinkIdentifierRoute = defineRoute({
   path: '/unlink/{service}/{serviceId}/{linkedService}',
   summary: 'Remove links between identifiers, idempotently',
   handler: {
-    entry: 'src/unlink-identifier/unlink-identifier.handler.ts',
+    entry: 'src/routes/unlink-identifier/unlink-identifier.handler.ts',
     databaseAccess: 'delete',
   },
   request: {

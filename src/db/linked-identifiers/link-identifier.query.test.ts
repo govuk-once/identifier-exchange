@@ -7,7 +7,7 @@ const squash = (text: string) =>
   text.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
 
 describe('LINK_IDENTIFIER_SQL', () => {
-  test('mints anchors only for the anchoring domains', () => {
+  test('mints anchors only for the anchoring services', () => {
     expect(LINK_IDENTIFIER_SQL).toContain("WHERE $1::text IN ('app', 'web')");
   });
 
@@ -17,11 +17,13 @@ describe('LINK_IDENTIFIER_SQL', () => {
     const sql = squash(LINK_IDENTIFIER_SQL);
     const indexes = squash(schema);
 
-    expect(sql).toContain("ON CONFLICT (domain, domain_id) WHERE linked_domain = 'idx' DO NOTHING");
-    expect(indexes).toContain("(domain, domain_id) WHERE linked_domain = 'IdX'");
+    expect(sql).toContain(
+      "ON CONFLICT (service, service_id) WHERE linked_service = 'idx' DO NOTHING",
+    );
+    expect(indexes).toContain("(service, service_id) WHERE linked_service = 'idx'");
 
     const linkColumns =
-      "domain, domain_id, linked_domain, linked_domain_id, COALESCE(scope, ''), COALESCE(scope_id, '')";
+      "service, service_id, linked_service, linked_service_id, COALESCE(scope, ''), COALESCE(scope_id, '')";
     expect(sql).toContain(`ON CONFLICT (${linkColumns}) DO NOTHING`);
     expect(indexes).toContain(
       `idx_linked_identifiers_unique_link ON linked_identifiers (${linkColumns})`,
@@ -35,10 +37,10 @@ describe('linkIdentifier', () => {
       rows: [
         {
           id: 'l',
-          domain: 'web',
-          domain_id: 'd',
-          linked_domain: 'hmrc',
-          linked_domain_id: 'h',
+          service: 'web',
+          service_id: 'd',
+          linked_service: 'hmrc',
+          linked_service_id: 'h',
           scope: null,
           scope_id: null,
           idx_id: null,
@@ -50,7 +52,7 @@ describe('linkIdentifier', () => {
 
     const result = await linkIdentifier(
       { query },
-      { domain: 'web', domainId: 'd', linkedDomain: 'hmrc', linkedDomainId: 'h' },
+      { service: 'web', serviceId: 'd', linkedService: 'hmrc', linkedServiceId: 'h' },
       'minted',
     );
 
@@ -71,7 +73,7 @@ describe('linkIdentifier', () => {
     await expect(
       linkIdentifier(
         { query },
-        { domain: 'web', domainId: 'd', linkedDomain: 'hmrc', linkedDomainId: 'h' },
+        { service: 'web', serviceId: 'd', linkedService: 'hmrc', linkedServiceId: 'h' },
         'minted',
       ),
     ).rejects.toMatchObject({ code: '40001' });

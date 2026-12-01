@@ -9,8 +9,8 @@ import { saveIdentifierAttributes } from '../../db/identifier-attributes/save-id
 import { linkIdentifier } from '../../db/linked-identifiers/link-identifier.query.js';
 import { linkIdentifierRequestBody } from './link-identifier.route.js';
 
-// PUT /link: links a domain identifier to another domain's identifier,
-// minting an IdX anchor for anchoring domains, and saves any attributes
+// PUT /link: links a service identifier to another service's identifier,
+// minting an idx anchor for anchoring services, and saves any attributes
 // encrypted. Idempotent: 201 when the link is new, 200 when it existed.
 
 const { CLUSTER_ENDPOINT, DATA_ENCRYPTION_KEY_ARN } = requireEnvVars(
@@ -47,8 +47,9 @@ export const handler = createApiHandler(
 
     logger.info(created ? 'Link created' : 'Link already exists', {
       linkedIdentifierId: link.id,
-      domain: link.domain,
-      linkedDomain: link.linkedDomain,
+      // 'service' is a reserved Powertools Logger key and would be dropped.
+      sourceService: link.service,
+      linkedService: link.linkedService,
       attributeCount: attributes ? Object.keys(attributes).length : 0,
     });
     return { statusCode: created ? 201 : 200, body: link };

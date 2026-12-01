@@ -16,16 +16,16 @@ export const row = (
   overrides: Partial<ExchangeIdentifierRowDSQL> = {},
 ): ExchangeIdentifierRowDSQL => ({
   id: LINK_1,
-  domain: 'App',
-  domain_id: APP_ID,
-  linked_domain: 'DVLA',
-  linked_domain_id: DVLA_ID,
+  service: 'App',
+  service_id: APP_ID,
+  linked_service: 'DVLA',
+  linked_service_id: DVLA_ID,
   scope: null,
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
   exchanged_id: DVLA_ID,
-  exchanged_domain: 'DVLA',
+  exchanged_service: 'DVLA',
   attribute_id: null,
   attribute_name: null,
   attribute_value: null,
@@ -43,21 +43,21 @@ export const attributeColumns = (id: string, name: string) => ({
 });
 
 describe('EXCHANGE_IDENTIFIER_SQL', () => {
-  test('resolves the group from either side of a link and from an IdX anchor', () => {
+  test('resolves the group from either side of a link and from an idx anchor', () => {
     const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
     expect(sql).toContain(
-      '(domain = $1 AND domain_id = $2) OR (linked_domain = $1 AND linked_domain_id = $2)',
+      '(service = $1 AND service_id = $2) OR (linked_service = $1 AND linked_service_id = $2)',
     );
     expect(sql).toContain(
-      "SELECT linked_domain_id AS idx_id FROM linked_identifiers WHERE domain = $1 AND domain_id = $2 AND linked_domain = 'IdX'",
+      "SELECT linked_service_id AS idx_id FROM linked_identifiers WHERE service = $1 AND service_id = $2 AND linked_service = 'idx'",
     );
   });
 
-  test('matches the target domain on either side and resolves the exchanged ID from it', () => {
+  test('matches the target service on either side and resolves the exchanged ID from it', () => {
     const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
-    expect(sql).toContain('WHERE (li.linked_domain = $3 OR li.domain = $3)');
+    expect(sql).toContain('WHERE (li.linked_service = $3 OR li.service = $3)');
     expect(sql).toContain(
-      'WHEN li.linked_domain = $3 THEN li.linked_domain_id WHEN li.domain = $3 THEN li.domain_id',
+      'WHEN li.linked_service = $3 THEN li.linked_service_id WHEN li.service = $3 THEN li.service_id',
     );
   });
 });
@@ -67,16 +67,16 @@ describe('toExchangedIdentifiers', () => {
     expect(toExchangedIdentifiers([row()])).toEqual([
       {
         id: LINK_1,
-        domain: 'App',
-        domainId: APP_ID,
-        linkedDomain: 'DVLA',
-        linkedDomainId: DVLA_ID,
+        service: 'App',
+        serviceId: APP_ID,
+        linkedService: 'DVLA',
+        linkedServiceId: DVLA_ID,
         scope: null,
         scopeId: null,
         idxId: IDX_ID,
         createdAt: '2026-11-26T12:00:00.000Z',
         exchangedId: DVLA_ID,
-        exchangedDomain: 'DVLA',
+        exchangedService: 'DVLA',
         attributes: [],
       },
     ]);
@@ -110,14 +110,14 @@ describe('toExchangedIdentifiers', () => {
 });
 
 describe('findExchangedIdentifiers', () => {
-  test('binds caller domain, caller ID and target domain as $1, $2, $3', async () => {
+  test('binds caller service, caller ID and target service as $1, $2, $3', async () => {
     const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({
       rows: [{ ...row() }],
     }));
 
     const links = await findExchangedIdentifiers(
       { query },
-      { domain: 'App', domainId: APP_ID, linkedDomain: 'DVLA' },
+      { service: 'App', serviceId: APP_ID, linkedService: 'DVLA' },
     );
 
     expect(query).toHaveBeenCalledWith(EXCHANGE_IDENTIFIER_SQL, ['App', APP_ID, 'DVLA']);

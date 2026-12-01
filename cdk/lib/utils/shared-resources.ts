@@ -24,6 +24,10 @@ export const SharedResources = {
   availabilityZonesParameter: (scope: Construct): string =>
     `/${ContextHelper.get(scope, 'sharedPrefix')}/network/availability-zones`,
 
+  /** JSON written by sync-consumers.ts before a deployment, and read during synthesis. */
+  consumersParameter: (scope: Construct): string =>
+    `/${ContextHelper.get(scope, 'sharedPrefix')}/consumers`,
+
   // SSM parameters published by NetworkSecurityStack.
   /** execute-api interface endpoint; the private Exchange API admits only this (and listed consumers). */
   executeApiEndpointIdParameter: (scope: Construct): string =>

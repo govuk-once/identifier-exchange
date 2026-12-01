@@ -1,5 +1,8 @@
 import * as cdk from 'aws-cdk-lib';
+import { routes } from '../../src/routes/index.js';
+import { loadConsumers } from '../lib/consumers/load-consumers.js';
 import { ContextHelper, enviromentFromProcess } from '../lib/utils/context-helper.js';
+import { SharedResources } from '../lib/utils/shared-resources.js';
 import { NetworkSecurityStack } from '../lib/stacks/network-security.stack.js';
 import { DataStack } from '../lib/stacks/data.stack.js';
 import { ExchangeApiStack } from '../lib/stacks/exchange-api.stack.js';
@@ -56,7 +59,16 @@ const network = new NetworkSecurityStack(app, 'NetworkSecurityStack', {
 const data = new DataStack(app, 'DataStack', stackProps('data-stack'));
 const migrator = new DataMigratorStack(app, 'DataMigratorStack', stackProps('data-migrator-stack'));
 
-const exchangeApi = new ExchangeApiStack(app, 'ExchangeApiStack', stackProps('exchange-api-stack'));
+const exchangeApi = new ExchangeApiStack(app, 'ExchangeApiStack', {
+  ...stackProps('exchange-api-stack'),
+  // From SSM, where sync-consumers.ts puts the GitHub environment's CONSUMERS.
+  consumers: loadConsumers({
+    json: process.env['CONSUMERS'],
+    parameterName: SharedResources.consumersParameter(app),
+    operationIds: routes.map(({ operationId }) => operationId),
+    isolated: developerId !== undefined,
+  }),
+});
 
 data.addStackDependency(network);
 migrator.addStackDependency(data);

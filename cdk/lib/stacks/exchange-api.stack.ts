@@ -8,12 +8,14 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
-import type { Construct } from 'constructs';
+import { Construct } from 'constructs';
 import type { RouteDefinition } from '../../../src/routes/define-route.js';
 import { routes as allRoutes } from '../../../src/routes/index.js';
 import { createRoute } from '../api/create-route.js';
 import { API_STAGE_NAME } from '../api/exchange-api-spec.js';
 import { addStandardGatewayResponses } from '../api/gateway-responses.js';
+import { ApiConsumer } from '../consumers/api-consumer.js';
+import type { Consumers } from '../consumers/consumer-config.js';
 import { ContextHelper } from '../utils/context-helper.js';
 import { SharedResources } from '../utils/shared-resources.js';
 import { importSharedVpc } from '../utils/shared-vpc.js';
@@ -26,10 +28,10 @@ export interface ExchangeApiStackProps extends cdk.StackProps {
   /** Routes to expose. Defaults to every route in src/routes/index.ts. */
   routes?: readonly RouteDefinition[];
   /**
-   * execute-api VPC endpoints in consumers' own VPCs (possibly other
-   * accounts) that may reach the API, besides the shared VPC's endpoint.
+   * External services that may call the API, through their own execute-api
+   * VPC endpoints. Each of their principals gets its own role (see ApiConsumer).
    */
-  consumerVpcEndpointIds?: readonly string[];
+  consumers?: Consumers;
   /**
    * Other AWS accounts whose IAM principals may invoke the API (still only
    * through an allowed endpoint, and still SigV4-signed). Principals in this
@@ -114,7 +116,7 @@ export class ExchangeApiStack extends cdk.Stack {
       ),
     };
 
-    const routes = props.routes ?? allRoutes;
+    const routes: readonly RouteDefinition[] = props.routes ?? allRoutes;
     if (routes.length === 0) {
       // API Gateway cannot deploy a REST API with no methods.
       throw new Error('ExchangeApiStack needs at least one route in src/routes/index.ts');
@@ -125,9 +127,12 @@ export class ExchangeApiStack extends cdk.Stack {
       'ExecuteApiEndpoint',
       { vpcEndpointId: lookup(SharedResources.executeApiEndpointIdParameter(this)), port: 443 },
     );
+    const consumers = Object.entries(props.consumers ?? {});
     const allowedVpcEndpointIds = [
-      executeApiEndpoint.vpcEndpointId,
-      ...(props.consumerVpcEndpointIds ?? []),
+      ...new Set([
+        executeApiEndpoint.vpcEndpointId,
+        ...consumers.map(([, { vpcEndpointId }]) => vpcEndpointId),
+      ]),
     ];
 
     this.api = new apigateway.RestApi(this, 'ExchangeApi', {
@@ -150,7 +155,8 @@ export class ExchangeApiStack extends cdk.Stack {
             conditions: { StringNotEquals: { 'aws:SourceVpce': allowedVpcEndpointIds } },
           }),
           // Delegates to IAM in this account (and any listed accounts): a
-          // caller also needs execute-api:Invoke in its own policy.
+          // caller also needs execute-api:Invoke in its own policy. Never `*`,
+          // which would itself allow consumer roles every route.
           new iam.PolicyStatement({
             sid: 'AllowSignedRequestsFromAllowedAccounts',
             effect: iam.Effect.ALLOW,
@@ -229,6 +235,36 @@ export class ExchangeApiStack extends cdk.Stack {
       handlers[route.operationId] = handler;
     }
     this.handlers = handlers;
+
+    if (consumers.length > 0) {
+      // Not the data encryption key: consumers in other accounts can decrypt
+      // with this one.
+      const consumerConfigKey = new kms.Key(this, 'ConsumerConfigKey', {
+        alias: ContextHelper.get(this, 'resourceName', 'consumer-config'),
+        description: 'Encrypts Exchange API consumer config secrets',
+        enableKeyRotation: true,
+        removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      });
+      new cdk.CfnOutput(this, 'ConsumerConfigKeyArn', {
+        value: consumerConfigKey.keyArn,
+        description: 'Key that consumers need kms:Decrypt on to read their config secrets',
+      });
+      for (const [consumerName, { externalId, principals }] of consumers) {
+        const consumerScope = new Construct(this, `Consumer-${consumerName}`);
+        for (const [principalName, { arn, endpoints }] of Object.entries(principals)) {
+          new ApiConsumer(consumerScope, principalName, {
+            consumerName,
+            principalName,
+            principalArn: arn,
+            externalId,
+            endpoints,
+            routes,
+            api: this.api,
+            encryptionKey: consumerConfigKey,
+          });
+        }
+      }
+    }
 
     new cdk.CfnOutput(this, 'ExchangeApiUrl', {
       value: this.api.url,

@@ -1,20 +1,17 @@
-import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as triggers from 'aws-cdk-lib/triggers';
 import type { Construct } from 'constructs';
 import { ContextHelper } from '../utils/context-helper.js';
+import { standardNodejsFunctionProps } from '../utils/lambda.utils.js';
 import { SharedResources } from '../utils/shared-resources.js';
 import { importSharedVpc } from '../utils/shared-vpc.js';
 import { GDSEnv } from '@govuk-connect/dev';
-
-const REPO_ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
 /** Upper bound for one run. DSQL DDL is quick, but async index builds are awaited. */
 const MIGRATION_TIMEOUT = cdk.Duration.minutes(10);
@@ -123,15 +120,14 @@ export class DataMigratorStack extends cdk.Stack {
     );
 
     const functionName = ContextHelper.get(this, 'resourceName', 'data-migrator');
+    const baseProps = standardNodejsFunctionProps(
+      'src/db/migrator/migrator-handler.ts',
+      GDSEnv.isProd(),
+    );
     this.migrator = new nodejs.NodejsFunction(this, 'Migrator', {
+      ...baseProps,
       functionName,
       description: 'Applies Aurora DSQL schema migrations',
-      entry: path.join(REPO_ROOT, 'src', 'db', 'migrator', 'migrator-handler.ts'),
-      projectRoot: REPO_ROOT,
-      depsLockFilePath: path.join(REPO_ROOT, 'pnpm-lock.yaml'),
-      runtime: lambda.Runtime.NODEJS_24_X,
-      architecture: lambda.Architecture.ARM_64,
-      memorySize: 512,
       timeout: MIGRATION_TIMEOUT,
       // One run at a time: a deploy-time run and a manual run must never
       // race on the schema or the tracking table.
@@ -140,18 +136,11 @@ export class DataMigratorStack extends cdk.Stack {
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       securityGroups: [dsqlClientSecurityGroup],
       environment: {
+        ...baseProps.environment,
         CLUSTER_ENDPOINT: clusterEndpoint,
         READ_ONLY_ROLE_ARN: this.readOnlyRole.roleArn,
         READ_WRITE_ROLE_ARN: this.readWriteRole.roleArn,
         DELETE_ROLE_ARN: this.deleteRole.roleArn,
-        NODE_OPTIONS: '--enable-source-maps',
-      },
-      bundling: {
-        // Bundle the AWS SDK (the DSQL signer is not in the Lambda runtime)
-        // and leave out pg's optional native binding.
-        externalModules: ['pg-native'],
-        minify: true,
-        sourceMap: true,
       },
       logGroup: new logs.LogGroup(this, 'MigratorLogs', {
         logGroupName: `/aws/lambda/${functionName}`,

@@ -4,22 +4,16 @@ import { BackupStack } from '../lib/stacks/backup.stack.js';
 import { CdcStack } from '../lib/stacks/cdc.stack.js';
 import { MonitoringStack } from '../lib/stacks/monitoring.stack.js';
 import { PerformanceStack } from '../lib/stacks/performance.stack.js';
-
-const prNumber =
-  process.env['GITHUB_EVENT_NAME']?.startsWith('pull_request') &&
-  /^refs\/pull\/(\d+)\//.exec(process.env['GITHUB_REF'] ?? '')?.[1];
-const developerId = process.env['DEVELOPER_ID'] || (prNumber ? `pr-${prNumber}` : undefined);
+import { APP_NAME, cdkEnv, developerId, stackPropsFactory } from './app.const.js';
 
 const app = new cdk.App();
 ContextHelper.setAll(app, {
   environment: enviromentFromProcess(),
-  appName: 'identifier-exchange',
+  appName: APP_NAME,
   developerId,
 });
 
-const stackProps = (name: string): cdk.StackProps => ({
-  ...(developerId && { stackName: `${developerId}-${name}` }),
-});
+const stackProps = stackPropsFactory(cdkEnv);
 
 // Decoupled stacks process tagged resources or conditionally deploy
 new BackupStack(app, 'BackupStack', stackProps('backup-stack'));

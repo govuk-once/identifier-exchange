@@ -1,4 +1,4 @@
-import type { SQSEvent, SQSRecord } from 'aws-lambda';
+import type { Context, SQSEvent, SQSRecord } from 'aws-lambda';
 import { describe, expect, test, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -15,10 +15,11 @@ const record = (body: unknown, messageId = 'msg-1'): SQSRecord =>
   }) as SQSRecord;
 
 const sqsEvent = (...records: SQSRecord[]): SQSEvent => ({ Records: records });
+const lambdaContext = { awsRequestId: 'aws-request-1' } as Context;
 
 describe('cdc handler', () => {
   test('resolves when there are no records', async () => {
-    await expect(handler(sqsEvent())).resolves.toBeUndefined();
+    await expect(handler(sqsEvent(), lambdaContext)).resolves.toBeUndefined();
   });
 
   test('processes each record in the batch without error', async () => {
@@ -28,11 +29,12 @@ describe('cdc handler', () => {
           record({ type: 'INSERT', table: 'linked_identifiers' }),
           record({ type: 'DELETE', table: 'linked_identifiers' }, 'msg-2'),
         ),
+        lambdaContext,
       ),
     ).resolves.toBeUndefined();
   });
 
   test('does not throw on unexpected body shapes', async () => {
-    await expect(handler(sqsEvent(record('plain string')))).resolves.toBeUndefined();
+    await expect(handler(sqsEvent(record('plain string')), lambdaContext)).resolves.toBeUndefined();
   });
 });

@@ -1,6 +1,4 @@
-import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -8,9 +6,8 @@ import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
 import { ContextHelper } from '../utils/context-helper.js';
+import { standardNodejsFunctionProps } from '../utils/lambda.utils.js';
 import { SharedResources } from '../utils/shared-resources.js';
-
-const REPO_ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
 /**
  * Decoupled stack for the Aurora DSQL CDC event handler.
@@ -53,31 +50,16 @@ export class CdcStack extends cdk.Stack {
     });
 
     const functionName = ContextHelper.get(this, 'resourceName', 'cdc');
+    const baseProps = standardNodejsFunctionProps('src/handlers/cdc.handler.ts', isProd);
     this.handler = new nodejs.NodejsFunction(this, 'CdcHandler', {
+      ...baseProps,
       functionName,
       description: 'Logs Aurora DSQL CDC events from the CDC SQS queue',
-      entry: path.join(REPO_ROOT, 'src', 'handlers', 'cdc.handler.ts'),
-      projectRoot: REPO_ROOT,
-      depsLockFilePath: path.join(REPO_ROOT, 'pnpm-lock.yaml'),
-      runtime: lambda.Runtime.NODEJS_24_X,
-      architecture: lambda.Architecture.ARM_64,
-      memorySize: 512,
       timeout: cdk.Duration.seconds(30),
-      tracing: lambda.Tracing.ACTIVE,
-      loggingFormat: lambda.LoggingFormat.JSON,
-      applicationLogLevelV2: isProd
-        ? lambda.ApplicationLogLevel.INFO
-        : lambda.ApplicationLogLevel.DEBUG,
-      systemLogLevelV2: lambda.SystemLogLevel.WARN,
       environment: {
+        ...baseProps.environment,
         CLUSTER_ARN: clusterArn,
         POWERTOOLS_SERVICE_NAME: 'exchange-api',
-        NODE_OPTIONS: '--enable-source-maps',
-      },
-      bundling: {
-        externalModules: ['pg-native'],
-        minify: true,
-        sourceMap: true,
       },
       logGroup: new logs.LogGroup(this, 'CdcHandlerLogs', {
         logGroupName: `/aws/lambda/${functionName}`,

@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import type * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
-import { REPO_ROOT } from './paths.js';
+import { REPO_ROOT } from './path.utils.js';
 
 /**
  * Base props shared by every Lambda in this project.

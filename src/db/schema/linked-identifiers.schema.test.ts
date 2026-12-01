@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { down, up } from '../migrations/20261126141927_create_linked_identifiers.js';
+import {
+  COLUMN_RENAMES,
+  up as renameColumns,
+} from '../migrations/20261130160956_rename_domain_to_service.js';
 import { FakeDb } from '../migrator/testing.js';
 
 const SCHEMA_FILE = path.join(import.meta.dirname, 'linked_identifiers.sql');
@@ -21,13 +25,31 @@ const schemaStatements = () =>
     .map(normalise)
     .filter(Boolean);
 
+/** What a rename does to the table's columns and its indexes' definitions. */
+const applyRenames = (statement: string) =>
+  COLUMN_RENAMES.reduce(
+    (text, { from, to }) => text.replace(new RegExp(`\\b${from}\\b`, 'g'), to),
+    statement,
+  );
+
 describe('linked_identifiers schema', () => {
-  test('the migration creates exactly what linked_identifiers.sql defines', async () => {
+  test('the migrations leave exactly what linked_identifiers.sql defines', async () => {
     const db = new FakeDb();
     await up(db);
 
     const created = db.migrationStatements.filter((s) => s.startsWith('CREATE')).map(normalise);
-    expect(created).toEqual(schemaStatements());
+    expect(created.map(applyRenames)).toEqual(schemaStatements());
+  });
+
+  test('the rename migration renames exactly COLUMN_RENAMES', async () => {
+    const db = new FakeDb();
+    await renameColumns(db);
+
+    expect(db.migrationStatements.filter((s) => s.startsWith('ALTER'))).toEqual(
+      COLUMN_RENAMES.map(
+        ({ from, to }) => `ALTER TABLE "linked_identifiers" RENAME COLUMN "${from}" TO "${to}"`,
+      ),
+    );
   });
 
   test('up() grants the application roles access to the table', async () => {

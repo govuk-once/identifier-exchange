@@ -96,16 +96,16 @@ const body = (result: { body: string }) => JSON.parse(result.body) as unknown;
 /** A stored App <-> DVLA link, as the exchange query returns it for `target`. */
 const linkRow = (target: 'App' | 'DVLA', attribute?: Record<string, unknown>) => ({
   id: LINK_ID,
-  domain: 'App',
-  domain_id: APP_ID,
-  linked_domain: 'DVLA',
-  linked_domain_id: DVLA_ID,
+  service: 'App',
+  service_id: APP_ID,
+  linked_service: 'DVLA',
+  linked_service_id: DVLA_ID,
   scope: null,
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
   exchanged_id: target === 'DVLA' ? DVLA_ID : APP_ID,
-  exchanged_domain: target,
+  exchanged_service: target,
   attribute_id: null,
   attribute_name: null,
   attribute_value: null,
@@ -130,9 +130,9 @@ describe('exchangeIdentifier handler', () => {
     });
   });
 
-  test('rejects a domainId that is not a UUID without touching the database', async () => {
+  test('rejects a serviceId that is not a UUID without touching the database', async () => {
     const result = await handler(
-      event({ domain: 'App', domainId: 'not-a-uuid', linkedDomain: 'DVLA' }),
+      event({ service: 'App', serviceId: 'not-a-uuid', linkedService: 'DVLA' }),
       lambdaContext,
     );
 
@@ -140,7 +140,7 @@ describe('exchangeIdentifier handler', () => {
     expect(apiErrorResponse.parse(body(result))).toEqual({
       code: 'BAD_REQUEST',
       message: 'Invalid request',
-      details: ['domainId: domainId must be a valid UUID'],
+      details: ['serviceId: serviceId must be a valid UUID'],
       requestId: 'request-1',
     });
     expect(db.pool.connect).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe('exchangeIdentifier handler', () => {
 
   test('returns 404 when there is no group or no link to the target, after rolling back', async () => {
     const result = await handler(
-      event({ domain: 'App', domainId: APP_ID, linkedDomain: 'HMRC' }),
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'HMRC' }),
       lambdaContext,
     );
 
@@ -176,7 +176,7 @@ describe('exchangeIdentifier handler', () => {
     db.state.rows = [linkRow('DVLA')];
 
     const result = await handler(
-      event({ domain: 'App', domainId: APP_ID, linkedDomain: 'DVLA' }),
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
       lambdaContext,
     );
 
@@ -184,22 +184,22 @@ describe('exchangeIdentifier handler', () => {
     expect(db.statements[1]?.params).toEqual(['App', APP_ID, 'DVLA']);
     expect(db.statements.at(-1)?.sql).toBe('COMMIT');
     expect(exchangeIdentifierSuccessResponse.parse(body(result))).toEqual({
-      domain: 'App',
-      domainId: APP_ID,
-      linkedDomain: 'DVLA',
+      service: 'App',
+      serviceId: APP_ID,
+      linkedService: 'DVLA',
       linkedIdentifiers: [
         {
           id: LINK_ID,
-          domain: 'App',
-          domainId: APP_ID,
-          linkedDomain: 'DVLA',
-          linkedDomainId: DVLA_ID,
+          service: 'App',
+          serviceId: APP_ID,
+          linkedService: 'DVLA',
+          linkedServiceId: DVLA_ID,
           scope: null,
           scopeId: null,
           idxId: IDX_ID,
           createdAt: '2026-11-26T12:00:00.000Z',
           exchangedId: DVLA_ID,
-          exchangedDomain: 'DVLA',
+          exchangedService: 'DVLA',
           attributes: [],
         },
       ],
@@ -211,14 +211,14 @@ describe('exchangeIdentifier handler', () => {
     db.state.rows = [linkRow('App')];
 
     const result = await handler(
-      event({ domain: 'DVLA', domainId: DVLA_ID, linkedDomain: 'App' }),
+      event({ service: 'DVLA', serviceId: DVLA_ID, linkedService: 'App' }),
       lambdaContext,
     );
 
     expect(result.statusCode).toBe(200);
     expect(db.statements[1]?.params).toEqual(['DVLA', DVLA_ID, 'App']);
     expect(body(result)).toMatchObject({
-      linkedIdentifiers: [{ exchangedId: APP_ID, exchangedDomain: 'App' }],
+      linkedIdentifiers: [{ exchangedId: APP_ID, exchangedService: 'App' }],
     });
   });
 
@@ -235,7 +235,7 @@ describe('exchangeIdentifier handler', () => {
     ];
 
     const result = await handler(
-      event({ domain: 'App', domainId: APP_ID, linkedDomain: 'DVLA' }),
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
       lambdaContext,
     );
 
@@ -270,7 +270,7 @@ describe('exchangeIdentifier handler', () => {
     ];
 
     const result = await handler(
-      event({ domain: 'App', domainId: APP_ID, linkedDomain: 'DVLA' }),
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
       lambdaContext,
     );
 
@@ -285,7 +285,7 @@ describe('exchangeIdentifier handler', () => {
     });
 
     const result = await handler(
-      event({ domain: 'App', domainId: APP_ID, linkedDomain: 'DVLA' }),
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
       lambdaContext,
     );
 

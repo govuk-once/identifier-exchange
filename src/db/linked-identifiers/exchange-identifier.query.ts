@@ -11,14 +11,14 @@ import {
 
 /**
  * Bidirectional exchange: resolves the caller's idx_id group, then returns
- * every link in that group that touches the target domain, on either side, with
+ * every link in that group that touches the target service, on either side, with
  * its (still encrypted) attributes. One row per link and attribute; a link
  * with no attributes has one row with NULL attribute columns.
  *
- * $1 = caller domain, $2 = caller domain_id, $3 = target domain.
+ * $1 = caller service, $2 = caller service_id, $3 = target service.
  *
  * caller_group finds the idx_id either from a link row the caller is on (Case
- * A, either side) or from the caller's IdX anchor row, whose linked_domain_id
+ * A, either side) or from the caller's idx anchor row, whose linked_service_id
  * is the idx_id (Case B). Anchor rows have a NULL idx_id, so they never join
  * to the group and the idx_id is never "exchanged" as an identifier.
  */
@@ -28,31 +28,31 @@ WITH caller_group AS (
     FROM linked_identifiers
     WHERE idx_id IS NOT NULL
       AND (
-          (domain = $1 AND domain_id = $2)
-          OR (linked_domain = $1 AND linked_domain_id = $2)
+          (service = $1 AND service_id = $2)
+          OR (linked_service = $1 AND linked_service_id = $2)
       )
     UNION
-    SELECT linked_domain_id AS idx_id
+    SELECT linked_service_id AS idx_id
     FROM linked_identifiers
-    WHERE domain = $1
-      AND domain_id = $2
-      AND linked_domain = 'IdX'
+    WHERE service = $1
+      AND service_id = $2
+      AND linked_service = 'idx'
 )
 SELECT
     li.id,
-    li.domain,
-    li.domain_id,
-    li.linked_domain,
-    li.linked_domain_id,
+    li.service,
+    li.service_id,
+    li.linked_service,
+    li.linked_service_id,
     li.scope,
     li.scope_id,
     li.idx_id,
     li.created_at,
     CASE
-        WHEN li.linked_domain = $3 THEN li.linked_domain_id
-        WHEN li.domain = $3 THEN li.domain_id
+        WHEN li.linked_service = $3 THEN li.linked_service_id
+        WHEN li.service = $3 THEN li.service_id
     END AS exchanged_id,
-    $3::text AS exchanged_domain,
+    $3::text AS exchanged_service,
     ia.id AS attribute_id,
     ia.name AS attribute_name,
     ia.value AS attribute_value,
@@ -61,13 +61,13 @@ SELECT
 FROM linked_identifiers li
 INNER JOIN caller_group cg ON li.idx_id = cg.idx_id
 LEFT JOIN identifier_attributes ia ON ia.linked_identifier_id = li.id
-WHERE (li.linked_domain = $3 OR li.domain = $3)
+WHERE (li.linked_service = $3 OR li.service = $3)
 ORDER BY li.created_at DESC, ia.name ASC`;
 
 /** A row of EXCHANGE_IDENTIFIER_SQL as the pg driver returns it. */
 export interface ExchangeIdentifierRowDSQL extends LinkedIdentifierDSQL {
   exchanged_id: string;
-  exchanged_domain: string;
+  exchanged_service: string;
   attribute_id: string | null;
   attribute_name: string | null;
   attribute_value: string | null;
@@ -75,19 +75,19 @@ export interface ExchangeIdentifierRowDSQL extends LinkedIdentifierDSQL {
   attribute_created_at: Date | string | null;
 }
 
-/** A link in the caller's group that reaches the target domain. */
+/** A link in the caller's group that reaches the target service. */
 export interface ExchangedIdentifier<TAttribute = IdentifierAttribute> extends LinkedIdentifier {
-  /** The identifier in the target domain, whichever side of the link it is on. */
+  /** The identifier in the target service, whichever side of the link it is on. */
   exchangedId: string;
-  exchangedDomain: string;
+  exchangedService: string;
   /** In attribute name order; empty when the link has none. */
   attributes: TAttribute[];
 }
 
 export interface ExchangeIdentifierParams {
-  domain: string;
-  domainId: string;
-  linkedDomain: string;
+  service: string;
+  serviceId: string;
+  linkedService: string;
 }
 
 /**
@@ -104,7 +104,7 @@ export const toExchangedIdentifiers = (
       link = {
         ...toLinkedIdentifier(row),
         exchangedId: row.exchanged_id,
-        exchangedDomain: row.exchanged_domain,
+        exchangedService: row.exchanged_service,
         attributes: [],
       };
       byId.set(row.id, link);
@@ -134,8 +134,8 @@ export const toExchangedIdentifiers = (
 /** Runs the exchange query. An empty result means no group or no link to the target. */
 export const findExchangedIdentifiers = async (
   db: Queryable,
-  { domain, domainId, linkedDomain }: ExchangeIdentifierParams,
+  { service, serviceId, linkedService }: ExchangeIdentifierParams,
 ): Promise<ExchangedIdentifier[]> => {
-  const { rows } = await db.query(EXCHANGE_IDENTIFIER_SQL, [domain, domainId, linkedDomain]);
+  const { rows } = await db.query(EXCHANGE_IDENTIFIER_SQL, [service, serviceId, linkedService]);
   return toExchangedIdentifiers(rows as unknown as ExchangeIdentifierRowDSQL[]);
 };

@@ -6,8 +6,8 @@ import type * as DsqlClientsModule from '../../db/dsql-clients.js';
 import { linkedIdentifierResponse } from './link-identifier.route.js';
 
 const KEY_ARN = 'arn:aws:kms:eu-west-2:123456789012:key/11111111-2222-3333-4444-555555555555';
-const DOMAIN_ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
-const LINKED_DOMAIN_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+const SERVICE_ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
+const LINKED_SERVICE_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const LINK_ID = '0f0e0d0c-0b0a-4909-8807-060504030201';
 const IDX_ID = '12345678-1234-4234-8234-123456789abc';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -75,18 +75,18 @@ const event = (body: unknown) =>
 const parse = (result: { body: string }) => JSON.parse(result.body) as unknown;
 
 const request = {
-  domain: 'app',
-  domainId: DOMAIN_ID,
-  linkedDomain: 'dvla',
-  linkedDomainId: LINKED_DOMAIN_ID,
+  service: 'app',
+  serviceId: SERVICE_ID,
+  linkedService: 'dvla',
+  linkedServiceId: LINKED_SERVICE_ID,
 };
 
 const linkRow = (created: boolean, overrides: Record<string, unknown> = {}) => ({
   id: LINK_ID,
-  domain: 'app',
-  domain_id: DOMAIN_ID,
-  linked_domain: 'dvla',
-  linked_domain_id: LINKED_DOMAIN_ID,
+  service: 'app',
+  service_id: SERVICE_ID,
+  linked_service: 'dvla',
+  linked_service_id: LINKED_SERVICE_ID,
   scope: null,
   scope_id: null,
   idx_id: IDX_ID,
@@ -119,24 +119,24 @@ describe('linkIdentifier handler', () => {
     });
   });
 
-  test('rejects a domainId that is not a UUID without touching the database', async () => {
-    const result = await handler(event({ ...request, domainId: 'nope' }), lambdaContext);
+  test('rejects a serviceId that is not a UUID without touching the database', async () => {
+    const result = await handler(event({ ...request, serviceId: 'nope' }), lambdaContext);
 
     expect(result.statusCode).toBe(400);
     expect(apiErrorResponse.parse(parse(result))).toEqual({
       code: 'BAD_REQUEST',
       message: 'Invalid request',
-      details: ['domainId: domainId must be a valid UUID'],
+      details: ['serviceId: serviceId must be a valid UUID'],
       requestId: 'request-1',
     });
     expect(mocks.pool.connect).not.toHaveBeenCalled();
   });
 
-  test('refuses to link to IdX directly', async () => {
-    const result = await handler(event({ ...request, linkedDomain: 'idx' }), lambdaContext);
+  test('refuses to link to idx directly', async () => {
+    const result = await handler(event({ ...request, linkedService: 'idx' }), lambdaContext);
 
     expect(result.statusCode).toBe(400);
-    expect(parse(result)).toMatchObject({ details: [expect.stringMatching(/^linkedDomain:/)] });
+    expect(parse(result)).toMatchObject({ details: [expect.stringMatching(/^linkedService:/)] });
     expect(mocks.pool.connect).not.toHaveBeenCalled();
   });
 
@@ -149,10 +149,10 @@ describe('linkIdentifier handler', () => {
     const body = linkedIdentifierResponse.parse(parse(result));
     expect(body).toEqual({
       id: LINK_ID,
-      domain: 'app',
-      domainId: DOMAIN_ID,
-      linkedDomain: 'dvla',
-      linkedDomainId: LINKED_DOMAIN_ID,
+      service: 'app',
+      serviceId: SERVICE_ID,
+      linkedService: 'dvla',
+      linkedServiceId: LINKED_SERVICE_ID,
       scope: null,
       scopeId: null,
       idxId: IDX_ID,
@@ -170,14 +170,14 @@ describe('linkIdentifier handler', () => {
     const [query] = linkQueries();
     expect(query?.params).toEqual([
       'app',
-      DOMAIN_ID,
+      SERVICE_ID,
       'dvla',
-      LINKED_DOMAIN_ID,
+      LINKED_SERVICE_ID,
       'device',
       'device-1',
       expect.stringMatching(UUID),
     ]);
-    expect(query?.sql).not.toContain(DOMAIN_ID);
+    expect(query?.sql).not.toContain(SERVICE_ID);
   });
 
   test('sends a null scope and scope_id when they are omitted', async () => {

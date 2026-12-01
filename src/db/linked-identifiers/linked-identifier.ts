@@ -1,11 +1,11 @@
-/** linked_domain of IdX anchor rows, whose linked_domain_id is the idx_id. */
-export const IDX_DOMAIN = 'idx';
+/** linked_service of idx anchor rows, whose linked_service_id is the idx_id. */
+export const IDX_SERVICE = 'idx';
 
 /**
- * Domains whose identifiers are anchored: linking one mints an IdX anchor
+ * Services whose identifiers are anchored: linking one mints an idx anchor
  * (and so an idx_id) for it if it does not have one yet.
  */
-export const ANCHORING_DOMAINS = ['app', 'web'] as const;
+export const ANCHORING_SERVICES = ['app', 'web'] as const;
 
 /**
  * A linked_identifiers row as the pg driver returns it (snake_case columns).
@@ -13,13 +13,13 @@ export const ANCHORING_DOMAINS = ['app', 'web'] as const;
  */
 export interface LinkedIdentifierDSQL {
   id: string;
-  domain: string;
-  domain_id: string;
-  linked_domain: string;
-  linked_domain_id: string;
+  service: string;
+  service_id: string;
+  linked_service: string;
+  linked_service_id: string;
   scope: string | null;
   scope_id: string | null;
-  /** NULL on IdX anchor rows (linked_domain = 'IdX'). */
+  /** NULL on idx anchor rows (linked_service = 'idx'). */
   idx_id: string | null;
   created_at: Date | string;
 }
@@ -27,13 +27,13 @@ export interface LinkedIdentifierDSQL {
 /** A linked_identifiers row as handlers and domain logic see it (camelCase). */
 export interface LinkedIdentifier {
   id: string;
-  domain: string;
-  domainId: string;
-  linkedDomain: string;
-  linkedDomainId: string;
+  service: string;
+  serviceId: string;
+  linkedService: string;
+  linkedServiceId: string;
   scope: string | null;
   scopeId: string | null;
-  /** Null on IdX anchor rows (linkedDomain = 'IdX'). */
+  /** Null on idx anchor rows (linkedService = 'idx'). */
   idxId: string | null;
   /** ISO 8601, UTC. */
   createdAt: string;
@@ -57,10 +57,10 @@ const toIsoString = (value: Date | string): string => {
 /** Maps a database row to the camelCase DTO, keeping nulls as null. */
 export const toLinkedIdentifier = (row: LinkedIdentifierDSQL): LinkedIdentifier => ({
   id: row.id,
-  domain: row.domain,
-  domainId: row.domain_id,
-  linkedDomain: row.linked_domain,
-  linkedDomainId: row.linked_domain_id,
+  service: row.service,
+  serviceId: row.service_id,
+  linkedService: row.linked_service,
+  linkedServiceId: row.linked_service_id,
   scope: row.scope,
   scopeId: row.scope_id,
   idxId: row.idx_id,

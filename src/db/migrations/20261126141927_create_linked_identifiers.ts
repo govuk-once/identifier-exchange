@@ -46,7 +46,7 @@ export async function up(db: MigrationDb): Promise<void> {
 
   await db.execute(sql`CREATE UNIQUE INDEX ASYNC IF NOT EXISTS idx_linked_identifiers_anchor
     ON ${table} (domain, domain_id)
-    WHERE linked_domain = 'IdX'`);
+    WHERE linked_domain = 'idx'`);
 
   await db.execute(sql`CREATE UNIQUE INDEX ASYNC IF NOT EXISTS idx_linked_identifiers_unique_link
     ON ${table} (

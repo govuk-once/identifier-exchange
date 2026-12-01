@@ -15,7 +15,7 @@ import { createRoute } from '../api/create-route.js';
 import { API_STAGE_NAME } from '../api/exchange-api-spec.js';
 import { addStandardGatewayResponses } from '../api/gateway-responses.js';
 import { ApiConsumer } from '../consumers/api-consumer.js';
-import type { Consumers } from '../consumers/consumer-config.js';
+import { loadConsumers } from '../consumers/load-consumers.js';
 import { ContextHelper } from '../utils/context-helper.js';
 import { SharedResources } from '../utils/shared-resources.js';
 import { importSharedVpc } from '../utils/shared-vpc.js';
@@ -27,11 +27,6 @@ export { API_STAGE_NAME } from '../api/exchange-api-spec.js';
 export interface ExchangeApiStackProps extends cdk.StackProps {
   /** Routes to expose. Defaults to every route in src/routes/index.ts. */
   routes?: readonly RouteDefinition[];
-  /**
-   * External services that may call the API, through their own execute-api
-   * VPC endpoints. Each of their principals gets its own role (see ApiConsumer).
-   */
-  consumers?: Consumers;
   /**
    * Other AWS accounts whose IAM principals may invoke the API (still only
    * through an allowed endpoint, and still SigV4-signed). Principals in this
@@ -127,7 +122,14 @@ export class ExchangeApiStack extends cdk.Stack {
       'ExecuteApiEndpoint',
       { vpcEndpointId: lookup(SharedResources.executeApiEndpointIdParameter(this)), port: 443 },
     );
-    const consumers = Object.entries(props.consumers ?? {});
+    // External services that may call the API, through their own execute-api VPC
+    // endpoints. Each of their principals gets its own role (see ApiConsumer).
+    const consumers = Object.entries(
+      loadConsumers(
+        this,
+        routes.map(({ operationId }) => operationId),
+      ),
+    );
     const allowedVpcEndpointIds = [
       ...new Set([
         executeApiEndpoint.vpcEndpointId,

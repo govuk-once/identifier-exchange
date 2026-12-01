@@ -1,60 +1,46 @@
+import type { Construct } from 'constructs';
+import { ContextHelper } from '../utils/context-helper.js';
+import { SharedResources } from '../utils/shared-resources.js';
 import { type Consumers, parseConsumers } from './consumer-config.js';
 import { readConsumersParameter, writeConsumersParameter } from './consumers-parameter.js';
 
 export interface SyncConsumersOptions {
   /** The CONSUMERS variable from the GitHub environment. */
-  json: string | undefined;
+  json: string;
   parameterName: string;
   operationIds: readonly string[];
   write?: typeof writeConsumersParameter;
 }
 
-/**
- * Copies the GitHub variable to SSM, if it is set and valid. Returns whether
- * it wrote anything: an unset variable (GitHub expands it to '') leaves the
- * parameter alone, so it cannot remove anyone's access.
- */
+/** Copies the GitHub variable to SSM. Throws, writing nothing, if it is invalid. */
 export const syncConsumers = ({
   json,
   parameterName,
   operationIds,
   write = writeConsumersParameter,
-}: SyncConsumersOptions): boolean => {
-  if (!json?.trim()) {
-    return false;
-  }
+}: SyncConsumersOptions): void => {
   write(parameterName, JSON.stringify(parseConsumers(json, operationIds)));
-  return true;
 };
 
-export interface LoadConsumersOptions {
-  /** Used instead of SSM if set, so the app can be synthesized without AWS. */
-  json: string | undefined;
-  parameterName: string;
-  operationIds: readonly string[];
-  /** An isolated (PR or developer) deployment, which has no consumers by default. */
-  isolated: boolean;
-  read?: typeof readConsumersParameter;
-}
-
 /**
- * The consumers to deploy. Read while synthesizing rather than by
- * CloudFormation, because they decide which resources exist.
+ * The consumers to deploy: from `consumers` context if set, otherwise SSM. Read
+ * while synthesizing rather than by CloudFormation, because they decide which
+ * resources exist.
  */
-export const loadConsumers = ({
-  json,
-  parameterName,
-  operationIds,
-  isolated,
+export const loadConsumers = (
+  scope: Construct,
+  operationIds: readonly string[],
   read = readConsumersParameter,
-}: LoadConsumersOptions): Consumers => {
-  if (json?.trim()) {
+): Consumers => {
+  const json = ContextHelper.get(scope, 'consumers', false);
+  if (json !== undefined) {
     return parseConsumers(json, operationIds);
   }
   // Unreviewed code must not expose itself to the environment's consumers.
-  if (isolated) {
+  if (ContextHelper.get(scope, 'developerId', false)) {
     return {};
   }
+  const parameterName = SharedResources.consumersParameter(scope);
   const stored = read(parameterName);
   if (stored === undefined) {
     // Deploying without it would delete every consumer's access.

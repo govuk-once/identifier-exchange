@@ -10,13 +10,18 @@ import { ContextHelper } from '../utils/context-helper.js';
 import { ExchangeApiStack, type ExchangeApiStackProps } from './exchange-api.stack.js';
 
 // Fixture routes, so these tests do not depend on the API's (example) routes.
-const synth = (props: Omit<ExchangeApiStackProps, 'env'> = {}, developerId?: string) => {
+const synth = (
+  { consumers = {}, ...props }: Omit<ExchangeApiStackProps, 'env'> & { consumers?: Consumers } = {},
+  developerId?: string,
+) => {
   // Skip esbuild bundling: these tests assert on the template, not the bundle.
   const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
   ContextHelper.setAll(app, {
     environment: GDSEnv.DEVELOPMENT,
     appName: 'identifier-exchange',
     developerId,
+    // Otherwise they are read from SSM.
+    consumers: JSON.stringify(consumers),
   });
   const stack = new ExchangeApiStack(app, 'TestExchangeApiStack', {
     env: TEST_ENV,
@@ -198,7 +203,11 @@ describe('Exchange Api Stack', () => {
 
   test('in production, logs at INFO and keeps log groups when the stack is deleted', () => {
     const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
-    ContextHelper.setAll(app, { environment: GDSEnv.PRODUCTION, appName: 'identifier-exchange' });
+    ContextHelper.setAll(app, {
+      environment: GDSEnv.PRODUCTION,
+      appName: 'identifier-exchange',
+      consumers: '{}',
+    });
     const template = Template.fromStack(
       new ExchangeApiStack(app, 'ProdExchangeApiStack', { env: TEST_ENV, routes: fixtureRoutes }),
     );
@@ -422,7 +431,8 @@ describe('Exchange Api Stack', () => {
       const deploymentId = (vpcEndpointId: string) =>
         Object.keys(
           synth({
-            consumers: { partner: { ...consumers['partner']!, principals: {}, vpcEndpointId } },
+            routes: [...fixtureRoutes, deleteThingRoute],
+            consumers: { partner: { ...consumers['partner']!, vpcEndpointId } },
           }).template.findResources('AWS::ApiGateway::Deployment'),
         )[0];
 
@@ -448,7 +458,7 @@ describe('Exchange Api Stack', () => {
 
       expect(() =>
         synth({ consumers: { partner: { ...consumers['partner']!, principals } } }),
-      ).toThrow('Consumer partner-reader: no route has operationId getNothing');
+      ).toThrow('partner.principals.reader.endpoints.0: must be a route operationId');
     });
 
     test('rejects a name too long for an IAM role', () => {

@@ -14,6 +14,11 @@ export interface AppContext {
    * replaces the prefix on everything except the shared network stack.
    */
   developerId?: string | undefined;
+  /**
+   * API consumers as JSON, used instead of the SSM parameter (see loadConsumers),
+   * e.g. `-c consumers='{}'` to synthesize without AWS.
+   */
+  consumers?: string | undefined;
 }
 
 // 2. Values derived from AppContext rather than stored in it

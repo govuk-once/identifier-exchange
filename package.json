@@ -12,6 +12,7 @@
   },
   "scripts": {
     "cdk:main": "cd cdk && cdk --app 'npx tsx bin/main.app.ts'",
+    "cdk:predeploy": "tsx cdk/bin/sync-consumers.ts",
     "cdk:decoupled": "cd cdk &&  cdk --app 'npx tsx bin/decoupled.app.ts'",
     "synth:main": "npm run cdk:main -- synth",
     "deploy:main": "npm run cdk:main -- deploy --all --require-approval never",

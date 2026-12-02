@@ -6,7 +6,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Copies the environment's CONSUMERS variable to SSM for the deployment to read.
+  # A job of its own because the shared pipeline does not pass `vars` to its hooks.
+  sync-consumers:
+    name: Sync consumers
+    runs-on: ubuntu-latest
+    environment: development
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          role-to-assume: ${{ secrets.DEPLOYMENT_ROLE }}
+          aws-region: eu-west-2
+          role-session-name: sync-consumers-${{ github.run_id }}
+
+      - name: Setup Node.js and pnpm
+        uses: govuk-once/platform-shared-ci-cd/actions/setup-node-pnpm@test/consolidate-pipeline
+        with:
+          codeartifact-account: ${{ secrets.CODEARTIFACT_ACCOUNT }}
+
+      - name: Sync consumers to SSM
+        run: pnpm run cdk:predeploy
+        env:
+          CONSUMERS: ${{ vars.CONSUMERS }}
+
   pipeline:
+    needs: sync-consumers
     uses: govuk-once/platform-shared-ci-cd/.github/workflows/release-pipeline.yml@test/consolidate-pipeline
     permissions:
       contents: write

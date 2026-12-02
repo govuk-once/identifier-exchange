@@ -3,19 +3,25 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { GDSEnv } from '@govuk-connect/dev';
 import { describe, expect, test } from 'vitest';
 import { STANDARD_GATEWAY_RESPONSES } from '../api/gateway-responses.js';
+import type { Consumers } from '../consumers/consumer-config.js';
 import { TEST_ENV, sharedSubnetIds, sharedVpcId, ssmRef } from '../testing/helpers.js';
 import { deleteThingRoute, fixtureRoutes, getThingRoute } from '../testing/routes.js';
 import { ContextHelper } from '../utils/context-helper.js';
 import { ExchangeApiStack, type ExchangeApiStackProps } from './exchange-api.stack.js';
 
 // Fixture routes, so these tests do not depend on the API's (example) routes.
-const synth = (props: Omit<ExchangeApiStackProps, 'env'> = {}, developerId?: string) => {
+const synth = (
+  { consumers = {}, ...props }: Omit<ExchangeApiStackProps, 'env'> & { consumers?: Consumers } = {},
+  developerId?: string,
+) => {
   // Skip esbuild bundling: these tests assert on the template, not the bundle.
   const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
   ContextHelper.setAll(app, {
     environment: GDSEnv.DEVELOPMENT,
     appName: 'identifier-exchange',
     developerId,
+    // Otherwise they are read from SSM.
+    consumers: JSON.stringify(consumers),
   });
   const stack = new ExchangeApiStack(app, 'TestExchangeApiStack', {
     env: TEST_ENV,
@@ -106,17 +112,12 @@ describe('Exchange Api Stack', () => {
     });
   });
 
-  test('consumer endpoints and invoker accounts can be allowed explicitly', () => {
-    const { template } = synth({
-      consumerVpcEndpointIds: ['vpce-0consumer'],
-      invokerAccountIds: ['210987654321'],
-    });
-    const endpoints = [ssmRef(template, EXECUTE_API_ENDPOINT), 'vpce-0consumer'];
+  test('invoker accounts can be allowed explicitly', () => {
+    const { template } = synth({ invokerAccountIds: ['210987654321'] });
 
     template.hasResourceProperties('AWS::ApiGateway::RestApi', {
       Policy: {
-        Statement: [
-          Match.objectLike({ Condition: { StringNotEquals: { 'aws:SourceVpce': endpoints } } }),
+        Statement: Match.arrayWith([
           Match.objectLike({
             Principal: {
               AWS: [
@@ -124,9 +125,8 @@ describe('Exchange Api Stack', () => {
                 { 'Fn::Join': ['', Match.arrayWith([':iam::210987654321:root'])] },
               ],
             },
-            Condition: { StringEquals: { 'aws:SourceVpce': endpoints } },
           }),
-        ],
+        ]),
       },
     });
   });
@@ -203,7 +203,11 @@ describe('Exchange Api Stack', () => {
 
   test('in production, logs at INFO and keeps log groups when the stack is deleted', () => {
     const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
-    ContextHelper.setAll(app, { environment: GDSEnv.PRODUCTION, appName: 'identifier-exchange' });
+    ContextHelper.setAll(app, {
+      environment: GDSEnv.PRODUCTION,
+      appName: 'identifier-exchange',
+      consumers: '{}',
+    });
     const template = Template.fromStack(
       new ExchangeApiStack(app, 'ProdExchangeApiStack', { env: TEST_ENV, routes: fixtureRoutes }),
     );
@@ -257,6 +261,213 @@ describe('Exchange Api Stack', () => {
     expect(() => synth({ routes: [getThingRoute, getThingRoute] })).toThrow(
       'Duplicate route operationId: getThing',
     );
+  });
+
+  describe('consumers', () => {
+    const READER = 'arn:aws:iam::210987654321:role/reader';
+    const WRITER = 'arn:aws:iam::210987654321:role/writer';
+    const consumers: Consumers = {
+      partner: {
+        accountId: '210987654321',
+        externalId: 'external-id',
+        vpcEndpointId: 'vpce-0aaa',
+        principals: {
+          reader: { arn: READER, endpoints: ['getThing'] },
+          writer: { arn: WRITER, endpoints: ['createThing', 'deleteThing'] },
+        },
+      },
+    };
+    const synthConsumers = (developerId?: string) =>
+      synth({ routes: [...fixtureRoutes, deleteThingRoute], consumers }, developerId);
+
+    const restApiId = (template: Template) =>
+      Object.keys(template.findResources('AWS::ApiGateway::RestApi'))[0]!;
+    /** The routes a role may invoke, as `<stage>/<method>/<path>`. */
+    const invokable = (template: Template, roleName: string) => {
+      const [roleId] = Object.keys(
+        template.findResources('AWS::IAM::Role', { Properties: { RoleName: roleName } }),
+      );
+      expect(roleId, `no role ${roleName}`).toBeDefined();
+      const policies = Object.values(
+        template.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: roleId }] } }),
+      );
+      expect(policies).toHaveLength(1);
+      const { Statement: statements } = policies[0]!['Properties'].PolicyDocument;
+      expect(statements).toHaveLength(1);
+      expect(statements[0]).toMatchObject({ Effect: 'Allow', Action: 'execute-api:Invoke' });
+      return [statements[0].Resource].flat().map((resource) => {
+        const parts = resource['Fn::Join'][1];
+        // Scoped to this API.
+        expect(parts.at(-2)).toEqual({ Ref: restApiId(template) });
+        return String(parts.at(-1)).replace(/^\//, '');
+      });
+    };
+    const secretFor = (template: Template, principal: string) => {
+      const entries = Object.entries(
+        template.findResources('AWS::SecretsManager::Secret', {
+          Properties: {
+            Name: `/development-identifier-exchange/consumers/partner/${principal}/config`,
+          },
+        }),
+      );
+      expect(entries).toHaveLength(1);
+      return { id: entries[0]![0], properties: entries[0]![1]['Properties'] };
+    };
+
+    test('without consumers, creates no roles, secrets or keys', () => {
+      const { template } = synth();
+
+      template.resourceCountIs('AWS::IAM::Role', 0);
+      template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+      template.resourceCountIs('AWS::KMS::Key', 0);
+    });
+
+    test.each([
+      ['reader', READER],
+      ['writer', WRITER],
+    ])('%s has its own role, which only it can assume, with the external ID', (name, arn) => {
+      const { template } = synthConsumers();
+
+      template.resourceCountIs('AWS::IAM::Role', 2);
+      template.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: `development-identifier-exchange-consumer-partner-${name}`,
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Effect: 'Allow',
+              Action: 'sts:AssumeRole',
+              Principal: { AWS: arn },
+              Condition: { StringEquals: { 'sts:ExternalId': 'external-id' } },
+            },
+          ],
+        },
+        ManagedPolicyArns: Match.absent(),
+        Policies: Match.absent(),
+      });
+    });
+
+    test('each role can invoke only the endpoints granted to its principal', () => {
+      const { template } = synthConsumers();
+      const role = (name: string) => `development-identifier-exchange-consumer-partner-${name}`;
+
+      expect(invokable(template, role('reader'))).toEqual(['v1/GET/things/*']);
+      expect(invokable(template, role('writer'))).toEqual(['v1/POST/things', 'v1/DELETE/things/*']);
+    });
+
+    test.each([
+      ['reader', READER],
+      ['writer', WRITER],
+    ])('%s can read only its own config secret', (name, arn) => {
+      const { template } = synthConsumers();
+      const { id, properties } = secretFor(template, name);
+      const [roleId] = Object.keys(
+        template.findResources('AWS::IAM::Role', {
+          Properties: { RoleName: `development-identifier-exchange-consumer-partner-${name}` },
+        }),
+      );
+
+      const config = JSON.stringify(properties.SecretString);
+      for (const key of ['region', 'apiAccountId', 'apiUrl', 'consumerRoleArn', 'externalId']) {
+        expect(config).toContain(`\\"${key}\\"`);
+      }
+      expect(config).toContain(JSON.stringify({ 'Fn::GetAtt': [roleId, 'Arn'] }));
+      expect(properties.KmsKeyId).toBeDefined();
+      template.hasResourceProperties('AWS::SecretsManager::ResourcePolicy', {
+        SecretId: { Ref: id },
+        ResourcePolicy: {
+          Statement: [
+            {
+              Sid: 'ConsumerRead',
+              Effect: 'Allow',
+              Action: 'secretsmanager:GetSecretValue',
+              Principal: { AWS: arn },
+              Resource: '*',
+            },
+          ],
+        },
+      });
+    });
+
+    test('consumers can decrypt with the config key only through Secrets Manager', () => {
+      const { template } = synthConsumers();
+      const keys = Object.values(template.findResources('AWS::KMS::Key'));
+      expect(keys).toHaveLength(1);
+      expect(keys[0]!['Properties'].EnableKeyRotation).toBe(true);
+
+      const statements: Record<string, unknown>[] = keys[0]![
+        'Properties'
+      ].KeyPolicy.Statement.filter((statement: unknown) =>
+        JSON.stringify(statement).includes('210987654321'),
+      );
+      expect(statements.length).toBeGreaterThan(0);
+      for (const statement of statements) {
+        expect(statement).toMatchObject({
+          Action: ['kms:Decrypt', 'kms:DescribeKey'],
+          Condition: {
+            StringEquals: { 'kms:ViaService': 'secretsmanager.eu-west-2.amazonaws.com' },
+          },
+        });
+      }
+      const trusted = JSON.stringify(statements);
+      expect(trusted).toContain(READER);
+      expect(trusted).toContain(WRITER);
+    });
+
+    test('the resource policy admits consumer endpoints, and never allows everyone', () => {
+      const { template } = synthConsumers();
+      const endpoints = [ssmRef(template, EXECUTE_API_ENDPOINT), 'vpce-0aaa'];
+      const api = template.findResources('AWS::ApiGateway::RestApi')[restApiId(template)]!;
+      const [deny, allow, ...others] = api['Properties'].Policy.Statement;
+
+      expect(deny.Condition).toEqual({ StringNotEquals: { 'aws:SourceVpce': endpoints } });
+      expect(allow.Condition).toEqual({ StringEquals: { 'aws:SourceVpce': endpoints } });
+      // An Allow for * would let a consumer role call every route.
+      expect(allow.Principal).not.toEqual({ AWS: '*' });
+      expect(allow.Principal).not.toEqual('*');
+      expect(others).toEqual([]);
+    });
+
+    test('a changed endpoint list is deployed, so the new policy takes effect', () => {
+      const deploymentId = (vpcEndpointId: string) =>
+        Object.keys(
+          synth({
+            routes: [...fixtureRoutes, deleteThingRoute],
+            consumers: { partner: { ...consumers['partner']!, vpcEndpointId } },
+          }).template.findResources('AWS::ApiGateway::Deployment'),
+        )[0];
+
+      expect(deploymentId('vpce-0aaa')).not.toEqual(deploymentId('vpce-0bbb'));
+    });
+
+    test('an isolated (PR) deployment names consumer resources with the developer ID', () => {
+      const { template } = synthConsumers('pr-123');
+
+      template.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: 'pr-123-identifier-exchange-consumer-partner-reader',
+      });
+      template.hasResourceProperties('AWS::SecretsManager::Secret', {
+        Name: '/pr-123-identifier-exchange/consumers/partner/reader/config',
+      });
+      template.hasResourceProperties('AWS::KMS::Alias', {
+        AliasName: 'alias/pr-123-identifier-exchange-consumer-config',
+      });
+    });
+
+    test('rejects an endpoint that is not a route', () => {
+      const principals = { reader: { arn: READER, endpoints: ['getNothing'] } };
+
+      expect(() =>
+        synth({ consumers: { partner: { ...consumers['partner']!, principals } } }),
+      ).toThrow('partner.principals.reader.endpoints.0: must be a route operationId');
+    });
+
+    test('rejects a name too long for an IAM role', () => {
+      const principals = { [`reader-${'x'.repeat(40)}`]: { arn: READER, endpoints: ['getThing'] } };
+
+      expect(() =>
+        synth({ consumers: { partner: { ...consumers['partner']!, principals } } }),
+      ).toThrow('longer than 64 characters');
+    });
   });
 
   describe('gateway responses', () => {

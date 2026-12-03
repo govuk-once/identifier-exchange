@@ -13,6 +13,7 @@ import { createRoute } from '../api/create-route.js';
 import { API_STAGE_NAME } from '../api/exchange-api-spec.js';
 import { addStandardGatewayResponses } from '../api/gateway-responses.js';
 import { ApiConsumer } from '../consumers/api-consumer.js';
+import { ApiConsumerConfig } from '../consumers/api-consumer-config.js';
 import { loadConsumers } from '../consumers/load-consumers.js';
 import { ContextHelper } from '../utils/context-helper.js';
 import { standardNodejsFunctionProps } from '../utils/lambda.utils.js';
@@ -231,22 +232,31 @@ export class ExchangeApiStack extends cdk.Stack {
       });
       new cdk.CfnOutput(this, 'ConsumerConfigKeyArn', {
         value: consumerConfigKey.keyArn,
-        description: 'Key that consumers need kms:Decrypt on to read their config secrets',
+        description:
+          'Encrypts consumer config secrets (consumers decrypt it through Secrets Manager)',
       });
       for (const [consumerName, { externalId, principals }] of consumers) {
         const consumerScope = new Construct(this, `Consumer-${consumerName}`);
-        for (const [principalName, { arn, endpoints }] of Object.entries(principals)) {
-          new ApiConsumer(consumerScope, principalName, {
-            consumerName,
-            principalName,
-            principalArn: arn,
-            externalId,
-            endpoints,
-            routes,
-            api: this.api,
-            encryptionKey: consumerConfigKey,
-          });
-        }
+        const apiConsumers = Object.entries(principals).map(
+          ([principalName, { arn, endpoints }]) =>
+            new ApiConsumer(consumerScope, principalName, {
+              consumerName,
+              principalName,
+              principalArn: arn,
+              externalId,
+              endpoints,
+              routes,
+              api: this.api,
+              encryptionKey: consumerConfigKey,
+            }),
+        );
+        new ApiConsumerConfig(consumerScope, 'Config', {
+          consumerName,
+          externalId,
+          principals: apiConsumers,
+          api: this.api,
+          encryptionKey: consumerConfigKey,
+        });
       }
     }
 

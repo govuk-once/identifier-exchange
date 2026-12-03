@@ -302,17 +302,21 @@ describe('Exchange Api Stack', () => {
         return String(parts.at(-1)).replace(/^\//, '');
       });
     };
-    const secretFor = (template: Template, principal: string) => {
+    const consumerSecret = (template: Template) => {
       const entries = Object.entries(
         template.findResources('AWS::SecretsManager::Secret', {
-          Properties: {
-            Name: `/development-identifier-exchange/consumers/partner/${principal}/config`,
-          },
+          Properties: { Name: '/development-identifier-exchange/consumers/partner/config' },
         }),
       );
       expect(entries).toHaveLength(1);
       return { id: entries[0]![0], properties: entries[0]![1]['Properties'] };
     };
+    const consumerRoleId = (template: Template, name: string) =>
+      Object.keys(
+        template.findResources('AWS::IAM::Role', {
+          Properties: { RoleName: `development-identifier-exchange-consumer-partner-${name}` },
+        }),
+      )[0]!;
 
     test('without consumers, creates no roles, secrets or keys', () => {
       const { template } = synth();
@@ -354,24 +358,29 @@ describe('Exchange Api Stack', () => {
       expect(invokable(template, role('writer'))).toEqual(['v1/POST/things', 'v1/DELETE/things/*']);
     });
 
-    test.each([
-      ['reader', READER],
-      ['writer', WRITER],
-    ])('%s can read only its own config secret', (name, arn) => {
+    test('the consumer has one config secret, with every principal and its role', () => {
       const { template } = synthConsumers();
-      const { id, properties } = secretFor(template, name);
-      const [roleId] = Object.keys(
-        template.findResources('AWS::IAM::Role', {
-          Properties: { RoleName: `development-identifier-exchange-consumer-partner-${name}` },
-        }),
-      );
+      template.resourceCountIs('AWS::SecretsManager::Secret', 1);
+      const { properties } = consumerSecret(template);
 
       const config = JSON.stringify(properties.SecretString);
-      for (const key of ['region', 'apiAccountId', 'apiUrl', 'consumerRoleArn', 'externalId']) {
+      for (const key of ['region', 'apiAccountId', 'apiUrl', 'externalId', 'principals']) {
         expect(config).toContain(`\\"${key}\\"`);
       }
-      expect(config).toContain(JSON.stringify({ 'Fn::GetAtt': [roleId, 'Arn'] }));
+      for (const name of ['reader', 'writer']) {
+        expect(config).toContain(`\\"${name}\\":{\\"roleArn\\":\\"`);
+        expect(config).toContain(
+          JSON.stringify({ 'Fn::GetAtt': [consumerRoleId(template, name), 'Arn'] }),
+        );
+      }
+      expect(config).toContain('external-id');
       expect(properties.KmsKeyId).toBeDefined();
+    });
+
+    test("only the consumer's principals can read its config secret", () => {
+      const { template } = synthConsumers();
+      const { id } = consumerSecret(template);
+
       template.hasResourceProperties('AWS::SecretsManager::ResourcePolicy', {
         SecretId: { Ref: id },
         ResourcePolicy: {
@@ -380,7 +389,7 @@ describe('Exchange Api Stack', () => {
               Sid: 'ConsumerRead',
               Effect: 'Allow',
               Action: 'secretsmanager:GetSecretValue',
-              Principal: { AWS: arn },
+              Principal: { AWS: [READER, WRITER] },
               Resource: '*',
             },
           ],
@@ -446,7 +455,7 @@ describe('Exchange Api Stack', () => {
         RoleName: 'pr-123-identifier-exchange-consumer-partner-reader',
       });
       template.hasResourceProperties('AWS::SecretsManager::Secret', {
-        Name: '/pr-123-identifier-exchange/consumers/partner/reader/config',
+        Name: '/pr-123-identifier-exchange/consumers/partner/config',
       });
       template.hasResourceProperties('AWS::KMS::Alias', {
         AliasName: 'alias/pr-123-identifier-exchange-consumer-config',

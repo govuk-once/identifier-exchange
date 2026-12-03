@@ -1,10 +1,8 @@
-import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
@@ -17,10 +15,9 @@ import { addStandardGatewayResponses } from '../api/gateway-responses.js';
 import { ApiConsumer } from '../consumers/api-consumer.js';
 import { loadConsumers } from '../consumers/load-consumers.js';
 import { ContextHelper } from '../utils/context-helper.js';
+import { standardNodejsFunctionProps } from '../utils/lambda.utils.js';
 import { SharedResources } from '../utils/shared-resources.js';
 import { importSharedVpc } from '../utils/shared-vpc.js';
-
-const REPO_ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
 export { API_STAGE_NAME } from '../api/exchange-api-spec.js';
 
@@ -187,15 +184,11 @@ export class ExchangeApiStack extends cdk.Stack {
       const functionName = ContextHelper.get(this, 'resourceName', `api-${name}`);
       const constructId = route.operationId.charAt(0).toUpperCase() + route.operationId.slice(1);
 
+      const baseProps = standardNodejsFunctionProps(route.handler.entry, isProd);
       const handler = new nodejs.NodejsFunction(this, `${constructId}Handler`, {
+        ...baseProps,
         functionName,
         description: `${route.method} ${route.path}: ${route.summary}`,
-        entry: path.join(REPO_ROOT, route.handler.entry),
-        projectRoot: REPO_ROOT,
-        depsLockFilePath: path.join(REPO_ROOT, 'pnpm-lock.yaml'),
-        runtime: lambda.Runtime.NODEJS_24_X,
-        architecture: lambda.Architecture.ARM_64,
-        memorySize: 512,
         timeout: cdk.Duration.seconds(10),
         role: databaseRoles[route.handler.databaseAccess],
         vpc,
@@ -204,26 +197,15 @@ export class ExchangeApiStack extends cdk.Stack {
         // createApiHandler adds a subsegment per invocation. The role's
         // AWSXRayDaemonWriteAccess policy (DataMigratorStack) allows sending them,
         // through NetworkSecurityStack's X-Ray endpoint (the subnets have no NAT).
-        tracing: lambda.Tracing.ACTIVE,
         environment: {
+          ...baseProps.environment,
           CLUSTER_ENDPOINT: clusterEndpoint,
           DATA_ENCRYPTION_KEY_ARN: this.dataEncryptionKey.keyArn,
           POWERTOOLS_SERVICE_NAME: 'exchange-api',
-          NODE_OPTIONS: '--enable-source-maps',
-        },
-        bundling: {
-          externalModules: ['pg-native'],
-          minify: true,
-          sourceMap: true,
         },
         // One structured JSON line per log entry, so CloudWatch Logs Insights
         // can query fields. Lambda passes the level to Powertools Logger via
         // AWS_LAMBDA_LOG_LEVEL and drops anything below it.
-        loggingFormat: lambda.LoggingFormat.JSON,
-        applicationLogLevelV2: isProd
-          ? lambda.ApplicationLogLevel.INFO
-          : lambda.ApplicationLogLevel.DEBUG,
-        systemLogLevelV2: lambda.SystemLogLevel.WARN,
         // Created here rather than by Lambda on first invoke, so retention is
         // set and the group goes away with the stack (kept in prod). The
         // role's AWSLambdaVPCAccessExecutionRole policy allows writing to it.

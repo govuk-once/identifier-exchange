@@ -18,8 +18,8 @@ pr:
     env:
       DEVELOPER_ID: 'pr-{pr}'
       NODE_ENV: development
-    deploy: pnpm run deploy:main
-    destroy: pnpm run destroy:ephemeral
+    deploy: pnpm run deploy:main && pnpm run deploy:decoupled
+    destroy: pnpm run destroy:ephemeral && pnpm run destroy:decoupled
 
 quality:
   aws: true # cdk synth for checkov
@@ -36,4 +36,4 @@ quality:
 
 environments:
   - name: development
-    deploy: pnpm run deploy:main
+    deploy: pnpm run deploy:main && pnpm run deploy:decoupled

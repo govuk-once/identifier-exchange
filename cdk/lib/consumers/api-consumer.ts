@@ -2,7 +2,6 @@ import * as cdk from 'aws-cdk-lib';
 import type * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
-import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import type { RouteDefinition } from '../../../src/routes/define-route.js';
 import { API_STAGE_NAME } from '../api/exchange-api-spec.js';
@@ -20,23 +19,27 @@ export interface ApiConsumerProps {
   /** Every route on the API. */
   routes: readonly RouteDefinition[];
   api: apigateway.RestApi;
-  /** Encrypts the config secret. The principal is granted decrypt on it. */
+  /**
+   * Encrypts the consumer's config secret (see ApiConsumerConfig). The
+   * principal is granted decrypt on it, through Secrets Manager only.
+   */
   encryptionKey: kms.Key;
 }
 
 /**
- * One principal of an external consumer of the Exchange API:
- *
- * - a role in this account that only it may assume, and sign requests (SigV4)
- *   with, allowed only the routes in `endpoints`;
- * - a secret only it may read (cross-account), holding what it needs to connect.
+ * One principal of an external consumer of the Exchange API: a role in this
+ * account that only it may assume, and sign requests (SigV4) with, allowed
+ * only the routes in `endpoints`.
  *
  * Principals do not share a role because IAM could not then tell them apart.
- * ExchangeApiStack separately allows the consumer's VPC endpoint.
+ * Their connection details are shared, in one secret per consumer (see
+ * ApiConsumerConfig). ExchangeApiStack separately allows the consumer's VPC
+ * endpoint.
  */
 export class ApiConsumer extends Construct {
+  public readonly principalName: string;
+  public readonly principal: iam.ArnPrincipal;
   public readonly role: iam.Role;
-  public readonly secret: secretsmanager.Secret;
 
   constructor(scope: Construct, id: string, props: ApiConsumerProps) {
     super(scope, id);
@@ -45,6 +48,8 @@ export class ApiConsumer extends Construct {
     const stack = cdk.Stack.of(this);
     const name = `${consumerName}-${principalName}`;
     const principal = new iam.ArnPrincipal(props.principalArn);
+    this.principalName = principalName;
+    this.principal = principal;
 
     const roleName = ContextHelper.get(this, 'resourceName', `consumer-${name}`);
     if (roleName.length > ROLE_NAME_MAX_LENGTH) {
@@ -76,29 +81,6 @@ export class ApiConsumer extends Construct {
       }),
     );
 
-    // Connection details rather than credentials: the principal still has to
-    // assume the role, so plain text in the template gives nothing away.
-    const plainText = (value: string) => cdk.SecretValue.unsafePlainText(value);
-    this.secret = new secretsmanager.Secret(this, 'Config', {
-      secretName: `/${ContextHelper.get(this, 'prefix')}/consumers/${consumerName}/${principalName}/config`,
-      description: `Exchange API connection details for ${consumerName} (${principalName})`,
-      encryptionKey,
-      secretObjectValue: {
-        region: plainText(stack.region),
-        apiAccountId: plainText(stack.account),
-        apiUrl: plainText(api.url),
-        consumerRoleArn: plainText(this.role.roleArn),
-        externalId: plainText(externalId),
-      },
-    });
-    this.secret.addToResourcePolicy(
-      new iam.PolicyStatement({
-        sid: 'ConsumerRead',
-        principals: [principal],
-        actions: ['secretsmanager:GetSecretValue'],
-        resources: ['*'],
-      }),
-    );
     // Reading a secret encrypted with another account's key needs access to
     // the key as well; only through Secrets Manager.
     encryptionKey.addToResourcePolicy(
@@ -115,10 +97,6 @@ export class ApiConsumer extends Construct {
     new cdk.CfnOutput(this, 'RoleArn', {
       value: this.role.roleArn,
       description: `Role that ${consumerName} (${principalName}) assumes to call the API`,
-    });
-    new cdk.CfnOutput(this, 'ConfigSecretArn', {
-      value: this.secret.secretArn,
-      description: `Connection details to share with ${consumerName} (${principalName})`,
     });
   }
 }

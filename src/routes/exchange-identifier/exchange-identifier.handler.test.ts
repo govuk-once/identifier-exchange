@@ -130,9 +130,9 @@ describe('exchangeIdentifier handler', () => {
     });
   });
 
-  test('rejects a serviceId that is not a UUID without touching the database', async () => {
+  test('rejects an empty serviceId without touching the database', async () => {
     const result = await handler(
-      event({ service: 'App', serviceId: 'not-a-uuid', linkedService: 'DVLA' }),
+      event({ service: 'App', serviceId: '', linkedService: 'DVLA' }),
       lambdaContext,
     );
 
@@ -140,7 +140,7 @@ describe('exchangeIdentifier handler', () => {
     expect(apiErrorResponse.parse(body(result))).toEqual({
       code: 'BAD_REQUEST',
       message: 'Invalid request',
-      details: ['serviceId: serviceId must be a valid UUID'],
+      details: ['serviceId: serviceId is required'],
       requestId: 'request-1',
     });
     expect(db.pool.connect).not.toHaveBeenCalled();

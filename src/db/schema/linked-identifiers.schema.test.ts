@@ -6,6 +6,10 @@ import {
   COLUMN_RENAMES,
   up as renameColumns,
 } from '../migrations/20261130160956_rename_domain_to_service.js';
+import {
+  REBUILD_TABLE_NAME,
+  up as changeServiceIdsToText,
+} from '../migrations/20261203171249_change_service_ids_to_text.js';
 import { FakeDb } from '../migrator/testing.js';
 
 const SCHEMA_FILE = path.join(import.meta.dirname, 'linked_identifiers.sql');
@@ -32,13 +36,34 @@ const applyRenames = (statement: string) =>
     statement,
   );
 
+const creates = (db: FakeDb) =>
+  db.migrationStatements.filter((s) => s.startsWith('CREATE')).map(normalise);
+
+/**
+ * The CREATE statements of the rebuild to TEXT service ids, run against a
+ * table that still has UUID ones, with the copy renamed as it will be.
+ */
+const rebuildCreates = async () => {
+  // The old table's service_id is a uuid; once dropped, the copy is found.
+  const types = ['uuid', 'text'];
+  const db = new FakeDb((sql) =>
+    sql.includes('information_schema.columns') ? [{ data_type: types.shift() }] : [],
+  );
+  await changeServiceIdsToText(db);
+  return creates(db).map((s) => s.replaceAll(REBUILD_TABLE_NAME, 'linked_identifiers'));
+};
+
 describe('linked_identifiers schema', () => {
   test('the migrations leave exactly what linked_identifiers.sql defines', async () => {
+    expect(await rebuildCreates()).toEqual(schemaStatements());
+  });
+
+  test('the TEXT rebuild keeps the indexes the earlier migrations made', async () => {
     const db = new FakeDb();
     await up(db);
+    const indexes = (statements: string[]) => statements.filter((s) => s.includes('INDEX'));
 
-    const created = db.migrationStatements.filter((s) => s.startsWith('CREATE')).map(normalise);
-    expect(created.map(applyRenames)).toEqual(schemaStatements());
+    expect(indexes(await rebuildCreates())).toEqual(indexes(creates(db).map(applyRenames)));
   });
 
   test('the rename migration renames exactly COLUMN_RENAMES', async () => {

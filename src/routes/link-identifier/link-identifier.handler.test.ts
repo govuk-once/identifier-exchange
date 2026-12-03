@@ -119,14 +119,14 @@ describe('linkIdentifier handler', () => {
     });
   });
 
-  test('rejects a serviceId that is not a UUID without touching the database', async () => {
-    const result = await handler(event({ ...request, serviceId: 'nope' }), lambdaContext);
+  test('rejects an empty serviceId without touching the database', async () => {
+    const result = await handler(event({ ...request, serviceId: '' }), lambdaContext);
 
     expect(result.statusCode).toBe(400);
     expect(apiErrorResponse.parse(parse(result))).toEqual({
       code: 'BAD_REQUEST',
       message: 'Invalid request',
-      details: ['serviceId: serviceId must be a valid UUID'],
+      details: ['serviceId: serviceId is required'],
       requestId: 'request-1',
     });
     expect(mocks.pool.connect).not.toHaveBeenCalled();

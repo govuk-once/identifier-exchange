@@ -49,7 +49,7 @@ describe('EXCHANGE_IDENTIFIER_SQL', () => {
       '(service = $1 AND service_id = $2) OR (linked_service = $1 AND linked_service_id = $2)',
     );
     expect(sql).toContain(
-      "SELECT linked_service_id AS idx_id FROM linked_identifiers WHERE service = $1 AND service_id = $2 AND linked_service = 'idx'",
+      "SELECT linked_service_id::uuid AS idx_id FROM linked_identifiers WHERE service = $1 AND service_id = $2 AND linked_service = 'idx'",
     );
   });
 

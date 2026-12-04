@@ -5,7 +5,7 @@ import { defineRoute } from '../define-route.js';
 // 1. Input validation schemas
 export const exchangeIdentifierPathParams = z.object({
   service: z.string().min(1, { message: 'service is required' }),
-  serviceId: z.uuid({ message: 'serviceId must be a valid UUID' }),
+  serviceId: z.string().min(1, { message: 'serviceId is required' }),
   linkedService: z.string().min(1, { message: 'linkedService is required' }),
 });
 
@@ -23,22 +23,22 @@ export const linkedAttributeResponse = z.object({
 export const exchangedIdentifierResponse = z.object({
   id: z.uuid(),
   service: z.string(),
-  serviceId: z.uuid(),
+  serviceId: z.string(),
   linkedService: z.string(),
-  linkedServiceId: z.uuid(),
+  linkedServiceId: z.string(),
   scope: z.string().nullable(),
   scopeId: z.string().nullable(),
   idxId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   /** The identifier in the requested linkedService, whichever side of the link it is on. */
-  exchangedId: z.uuid(),
+  exchangedId: z.string(),
   exchangedService: z.string(),
   attributes: z.array(linkedAttributeResponse),
 });
 
 export const exchangeIdentifierSuccessResponse = z.object({
   service: z.string(),
-  serviceId: z.uuid(),
+  serviceId: z.string(),
   linkedService: z.string(),
   /** Newest link first. */
   linkedIdentifiers: z.array(exchangedIdentifierResponse).min(1),

@@ -19,7 +19,7 @@ import {
  *
  * caller_group finds the idx_id either from a link row the caller is on (Case
  * A, either side) or from the caller's idx anchor row, whose linked_service_id
- * is the idx_id (Case B). Anchor rows have a NULL idx_id, so they never join
+ * is the idx_id (Case B, cast from the TEXT column). Anchor rows have a NULL idx_id, so they never join
  * to the group and the idx_id is never "exchanged" as an identifier.
  */
 export const EXCHANGE_IDENTIFIER_SQL = `
@@ -32,7 +32,7 @@ WITH caller_group AS (
           OR (linked_service = $1 AND linked_service_id = $2)
       )
     UNION
-    SELECT linked_service_id AS idx_id
+    SELECT linked_service_id::uuid AS idx_id
     FROM linked_identifiers
     WHERE service = $1
       AND service_id = $2

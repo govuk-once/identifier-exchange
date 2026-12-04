@@ -8,16 +8,20 @@
 --
 -- This file is the reference schema for Aurora DSQL, as the migrations leave
 -- it: src/db/migrations/20261126141927_create_linked_identifiers.ts creates it
--- (with domain columns) and 20261130160956_rename_domain_to_service.ts
--- renames those to service. linked-identifiers.schema.test.ts keeps them in
+-- (with domain columns), 20261130160956_rename_domain_to_service.ts renames
+-- those to service, and 20261203171249_change_service_ids_to_text.ts rebuilds
+-- it with TEXT service ids. linked-identifiers.schema.test.ts keeps them in
 -- step.
+--
+-- service_id and linked_service_id are TEXT: services' identifiers need not
+-- be UUIDs. An anchor's linked_service_id is still a minted UUID (the idx_id).
 
 CREATE TABLE IF NOT EXISTS linked_identifiers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     service TEXT NOT NULL,
-    service_id UUID NOT NULL,
+    service_id TEXT NOT NULL,
     linked_service TEXT NOT NULL,
-    linked_service_id UUID NOT NULL,
+    linked_service_id TEXT NOT NULL,
     scope TEXT,
     scope_id TEXT,
     idx_id UUID,

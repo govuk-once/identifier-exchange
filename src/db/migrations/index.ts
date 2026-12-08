@@ -8,6 +8,7 @@ import * as grantDeleteRoleRowLock from './20261127141418_grant_delete_role_row_
 import * as revokeDeleteRoleRowLock from './20261130122051_revoke_delete_role_row_lock.js';
 import * as renameDomainToService from './20261130160956_rename_domain_to_service.js';
 import * as changeServiceIdsToText from './20261203171249_change_service_ids_to_text.js';
+import * as restoreDeleteRoleGrants from './20261208171500_restore_delete_role_grants.js';
 
 /**
  * Every migration, in the order it applies. The Lambda bundle can't scan this
@@ -26,4 +27,5 @@ export const migrations: readonly Migration[] = [
   { name: '20261130122051_revoke_delete_role_row_lock', ...revokeDeleteRoleRowLock },
   { name: '20261130160956_rename_domain_to_service', ...renameDomainToService },
   { name: '20261203171249_change_service_ids_to_text', ...changeServiceIdsToText },
+  { name: '20261208171500_restore_delete_role_grants', ...restoreDeleteRoleGrants },
 ];

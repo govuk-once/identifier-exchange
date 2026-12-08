@@ -62,3 +62,10 @@ data.addStackDependency(network);
 migrator.addStackDependency(data);
 // Runs as the database roles DataMigratorStack owns.
 exchangeApi.addStackDependency(migrator);
+
+// `dev sam:start ./cdk/bin/main.app.ts` runs this app locally: the aspect points
+// each Lambda at its source and the local services. Deploys never set SAM_LOCAL.
+if (process.env['SAM_LOCAL'] === 'true') {
+  const { SAMLocalAspect } = await import('@govuk-connect/dev/sam');
+  cdk.Aspects.of(app).add(new SAMLocalAspect(app));
+}

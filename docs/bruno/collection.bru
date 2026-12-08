@@ -1,0 +1,37 @@
+vars:pre-request {
+  baseUrl: http://127.0.0.1:3000
+  service: app
+  serviceId: 3f6b2c1e-8d4a-4b7e-9c21-5a0f6e2d8b14
+  linkedService: dvla
+  linkedServiceId: 9a1c7e44-2b6d-4f3a-8e55-c0d2b7f91a63
+  scope: example-scope
+  scopeId: example-scope-id
+}
+
+auth {
+  mode: awsv4
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken: {{awsSessionToken}}
+  service: execute-api
+  region: {{awsRegion}}
+  profileName:
+}
+
+docs {
+  Identifier Exchange API - generated from docs/openapi.json by `dev bruno` (run by the
+  dev-bruno pre-commit hook). Requests in api/ are rewritten every time; the
+  environments are yours to edit.
+
+  Variables: one per field, sent as {{name}}. Set your own in docs/bruno.env
+  (NAME=value lines, baseUrl included); otherwise each takes the spec's example,
+  default or enum value, else a placeholder. Not for secrets: the file is committed.
+
+  local: the API from `dev sam:start`, at http://127.0.0.1:3000.
+  aws: set baseUrl to the deployed API, stage included, without a trailing slash.
+  Requests are SigV4-signed: enter the AWS credentials as the environment
+  secrets. SAM local does not check the signature.
+}

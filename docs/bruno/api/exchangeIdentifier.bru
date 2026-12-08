@@ -1,0 +1,21 @@
+meta {
+  name: Exchange an identifier for its linked identifier(s) in another service
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/exchange/:service/:serviceId/:linkedService
+  body: none
+  auth: inherit
+}
+
+params:path {
+  service: {{service}}
+  serviceId: {{serviceId}}
+  linkedService: {{linkedService}}
+}
+
+docs {
+  Exchange an identifier for its linked identifier(s) in another service
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Link two identifiers, idempotently
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/link
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "service": "{{service}}",
+    "serviceId": "{{serviceId}}",
+    "linkedService": "{{linkedService}}",
+    "linkedServiceId": "{{linkedServiceId}}"
+  }
+}
+
+docs {
+  Link two identifiers, idempotently
+}

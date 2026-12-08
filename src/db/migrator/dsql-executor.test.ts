@@ -37,6 +37,28 @@ describe('dsqlExecutor', () => {
     expect(seen).toEqual(['CREATE INDEX ASYNC idx ON t (c)', 'CALL sys.wait_for_job($1)']);
   });
 
+  test('reads the job status from sys.jobs when the wait returns no row (local emulator)', async () => {
+    const respond = (status: string) => (text: string) =>
+      text.startsWith('CREATE')
+        ? [{ job_id: 'job-123' }]
+        : text.startsWith('CALL')
+          ? []
+          : [{ status }];
+
+    const completed = fakeDrizzle(respond('completed'));
+    await dsqlExecutor(completed.db).execute(sql`CREATE INDEX ASYNC idx ON t (c)`);
+    expect(completed.seen).toEqual([
+      'CREATE INDEX ASYNC idx ON t (c)',
+      'CALL sys.wait_for_job($1)',
+      'SELECT status FROM sys.jobs WHERE job_id = $1',
+    ]);
+
+    const failed = fakeDrizzle(respond('failed'));
+    await expect(
+      dsqlExecutor(failed.db).execute(sql`CREATE INDEX ASYNC idx ON t (c)`),
+    ).rejects.toThrow('Aurora DSQL async job job-123 did not succeed');
+  });
+
   test('fails when the background job does not succeed', async () => {
     const { db } = fakeDrizzle((text) =>
       text.startsWith('CREATE') ? [{ job_id: 'job-123' }] : [{ succeeded: false }],

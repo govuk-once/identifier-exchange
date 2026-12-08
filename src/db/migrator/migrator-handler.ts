@@ -1,5 +1,6 @@
 import { Logger } from '@aws-lambda-powertools/logger';
 import { drizzle } from '@aws/aurora-dsql-drizzle';
+import { Pool } from 'pg';
 import { migrations } from '../migrations/index.js';
 import { dsqlExecutor } from './dsql-executor.js';
 import { MigrationRunner } from './runner.js';
@@ -7,13 +8,37 @@ import type { MigrationReport, MigrationRequest } from './types.js';
 
 const logger = new Logger({ serviceName: 'data-migrator' });
 
-export const handler = async (event: MigrationRequest | null = {}): Promise<MigrationReport> => {
+/**
+ * The DSQL connection. Deployed: IAM-token auth over verified TLS, via the DSQL
+ * connector. Under `dev sam:start`, DSQL_LOCAL_ENDPOINT names the local emulator,
+ * which takes any password over plain TCP and has a self-signed certificate the
+ * connector would refuse - so it gets an ordinary pg pool instead.
+ */
+const connect = () => {
+  const local = process.env['DSQL_LOCAL_ENDPOINT'];
+  if (local) {
+    return drizzle({
+      client: new Pool({
+        host: local,
+        port: 5432,
+        database: 'postgres',
+        user: 'admin',
+        password: 'local', // pragma: allowlist secret
+        ssl: false,
+        max: 1,
+      }),
+    });
+  }
+
   const host = process.env['CLUSTER_ENDPOINT'];
   if (!host) {
     throw new Error('CLUSTER_ENDPOINT is not set');
   }
+  return drizzle({ connection: { host, user: 'admin', max: 1 } });
+};
 
-  const db = drizzle({ connection: { host, user: 'admin', max: 1 } });
+export const handler = async (event: MigrationRequest | null = {}): Promise<MigrationReport> => {
+  const db = connect();
   type DsqlQuery = Parameters<typeof db.execute>[0];
   const executor = dsqlExecutor({
     execute: (query) => db.execute(query as unknown as DsqlQuery),

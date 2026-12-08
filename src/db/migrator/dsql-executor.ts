@@ -16,13 +16,21 @@ export const dsqlExecutor = (db: {
     return { rows: result.rows as Record<string, unknown>[] };
   };
 
+  const jobCompleted = async (jobId: string): Promise<boolean> => {
+    const { rows } = await run(sql`SELECT status FROM sys.jobs WHERE job_id = ${jobId}`);
+    return rows[0]?.['status'] === 'completed';
+  };
+
   return {
     async execute(query) {
       const result = await run(query);
       const jobId = result.rows[0]?.['job_id'];
       if (typeof jobId === 'string' && jobId.length > 0) {
         const wait = await run(sql`CALL sys.wait_for_job(${jobId})`);
-        if (wait.rows[0]?.['succeeded'] !== true) {
+        // DSQL answers with a `succeeded` row. The local emulator (`dev sam:start`)
+        // waits but returns no row, so there the outcome is read from sys.jobs.
+        const succeeded = wait.rows[0]?.['succeeded'] ?? (await jobCompleted(jobId));
+        if (succeeded !== true) {
           throw new Error(`Aurora DSQL async job ${jobId} did not succeed`);
         }
       }

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { roleArnLiteral, roleExists } from '../migrator/roles.js';
+import { mappedRoleArnLiteral, roleExists } from '../migrator/roles.js';
 import type { MigrationDb } from '../migrator/types.js';
 import { TABLE_NAME as IDENTIFIER_ATTRIBUTES } from './20261126152208_create_identifier_attributes.js';
 import { TABLE_NAME as LINKED_IDENTIFIERS } from './20261126141927_create_linked_identifiers.js';
@@ -30,12 +30,12 @@ const TABLES = [LINKED_IDENTIFIERS, IDENTIFIER_ATTRIBUTES] as const;
 
 export async function up(db: MigrationDb): Promise<void> {
   // Read the ARN before changing anything, so a missing variable fails fast.
-  const arn = roleArnLiteral(ARN_ENV_VAR);
+  const arn = mappedRoleArnLiteral(ARN_ENV_VAR);
 
   if (!(await roleExists(db, ROLE_NAME))) {
     await db.execute(sql`CREATE ROLE ${deleteRole} WITH LOGIN`);
   }
-  await db.execute(sql`AWS IAM GRANT ${deleteRole} TO ${arn}`);
+  if (arn) await db.execute(sql`AWS IAM GRANT ${deleteRole} TO ${arn}`);
 
   for (const name of TABLES) {
     const table = sql.identifier(name);
@@ -46,7 +46,7 @@ export async function up(db: MigrationDb): Promise<void> {
 }
 
 export async function down(db: MigrationDb): Promise<void> {
-  const arn = roleArnLiteral(ARN_ENV_VAR);
+  const arn = mappedRoleArnLiteral(ARN_ENV_VAR);
 
   for (const name of TABLES.toReversed()) {
     await db.execute(sql`GRANT DELETE ON ${sql.identifier(name)} TO ${readWriteRole}`);
@@ -58,6 +58,6 @@ export async function down(db: MigrationDb): Promise<void> {
   for (const name of TABLES.toReversed()) {
     await db.execute(sql`REVOKE SELECT, DELETE ON ${sql.identifier(name)} FROM ${deleteRole}`);
   }
-  await db.execute(sql`AWS IAM REVOKE ${deleteRole} FROM ${arn}`);
+  if (arn) await db.execute(sql`AWS IAM REVOKE ${deleteRole} FROM ${arn}`);
   await db.execute(sql`DROP ROLE IF EXISTS ${deleteRole}`);
 }

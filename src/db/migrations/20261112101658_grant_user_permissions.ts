@@ -1,5 +1,5 @@
-// cspell:words rolname
 import { sql } from 'drizzle-orm';
+import { mappedRoleArnLiteral, roleExists } from '../migrator/roles.js';
 import type { MigrationDb } from '../migrator/types.js';
 import { TABLE_NAME } from './20261112100123_create_initial_tables.js';
 
@@ -31,38 +31,16 @@ const ROLES = [
   },
 ] as const;
 
-// Strict enough that the ARN can be inlined as a literal: no quotes possible.
-const IAM_ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$/;
-
-/**
- * The IAM role ARN from the migrator's environment (set by
- * DataMigratorStack), as a SQL string literal. AWS IAM GRANT/REVOKE take the
- * ARN as a literal, not a bind parameter.
- */
-const roleArnLiteral = (envVar: string) => {
-  const arn = process.env[envVar];
-  if (!arn || !IAM_ROLE_ARN.test(arn)) {
-    throw new Error(`${envVar} must be set to an IAM role ARN, got "${arn ?? ''}"`);
-  }
-  return sql.raw(`'${arn}'`);
-};
-
-/** Postgres has no CREATE ROLE IF NOT EXISTS, and DSQL has no DO blocks. */
-const roleExists = async (db: MigrationDb, name: string) => {
-  const { rows } = await db.execute(sql`SELECT 1 FROM pg_roles WHERE rolname = ${name}`);
-  return rows.length > 0;
-};
-
 export async function up(db: MigrationDb): Promise<void> {
   for (const { name, arnEnvVar, privileges } of ROLES) {
     const role = sql.identifier(name);
     // Read the ARN before changing anything, so a missing variable fails fast.
-    const arn = roleArnLiteral(arnEnvVar);
+    const arn = mappedRoleArnLiteral(arnEnvVar);
 
     if (!(await roleExists(db, name))) {
       await db.execute(sql`CREATE ROLE ${role} WITH LOGIN`);
     }
-    await db.execute(sql`AWS IAM GRANT ${role} TO ${arn}`);
+    if (arn) await db.execute(sql`AWS IAM GRANT ${role} TO ${arn}`);
     await db.execute(sql`GRANT ${privileges} ON ${table} TO ${role}`);
   }
 }
@@ -70,13 +48,13 @@ export async function up(db: MigrationDb): Promise<void> {
 export async function down(db: MigrationDb): Promise<void> {
   for (const { name, arnEnvVar, privileges } of ROLES.toReversed()) {
     const role = sql.identifier(name);
-    const arn = roleArnLiteral(arnEnvVar);
+    const arn = mappedRoleArnLiteral(arnEnvVar);
 
     if (!(await roleExists(db, name))) {
       continue;
     }
     await db.execute(sql`REVOKE ${privileges} ON ${table} FROM ${role}`);
-    await db.execute(sql`AWS IAM REVOKE ${role} FROM ${arn}`);
+    if (arn) await db.execute(sql`AWS IAM REVOKE ${role} FROM ${arn}`);
     await db.execute(sql`DROP ROLE IF EXISTS ${role}`);
   }
 }

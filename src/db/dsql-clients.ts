@@ -1,4 +1,5 @@
 import { AuroraDSQLPool, isOCCError } from '@aws/aurora-dsql-node-postgres-connector';
+import { Pool } from 'pg';
 
 // Role-bound Aurora DSQL pools, retry and transactions for API handlers.
 //
@@ -61,8 +62,26 @@ export interface CreateDsqlClientsOptions {
   }) => RolePool;
 }
 
-const defaultCreatePool: NonNullable<CreateDsqlClientsOptions['createPool']> = (config) =>
-  new AuroraDSQLPool(config);
+/**
+ * Deployed: the DSQL connector, IAM-token auth over verified TLS. Under
+ * `dev sam:start`, DSQL_LOCAL_ENDPOINT names the local emulator instead: it
+ * takes any password as any role over plain TCP, and its certificate is
+ * self-signed, so it gets an ordinary pg pool as the same database role.
+ */
+const defaultCreatePool: NonNullable<CreateDsqlClientsOptions['createPool']> = (config) => {
+  const local = process.env['DSQL_LOCAL_ENDPOINT'];
+  if (local) {
+    return new Pool({
+      ...config,
+      host: local,
+      port: 5432,
+      database: 'postgres',
+      password: 'local', // pragma: allowlist secret
+      ssl: false,
+    });
+  }
+  return new AuroraDSQLPool(config);
+};
 
 /**
  * One pool per requested role, and none for the others. Pools do not connect

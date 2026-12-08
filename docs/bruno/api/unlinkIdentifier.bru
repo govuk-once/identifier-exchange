@@ -1,0 +1,27 @@
+meta {
+  name: Remove links between identifiers, idempotently
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/unlink/:service/:serviceId/:linkedService
+  body: none
+  auth: inherit
+}
+
+params:path {
+  service: {{service}}
+  serviceId: {{serviceId}}
+  linkedService: {{linkedService}}
+}
+
+params:query {
+  ~linkedServiceId: {{linkedServiceId}}
+  ~scope: {{scope}}
+  ~scopeId: {{scopeId}}
+}
+
+docs {
+  Remove links between identifiers, idempotently
+}

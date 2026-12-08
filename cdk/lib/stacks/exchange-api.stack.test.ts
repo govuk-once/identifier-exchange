@@ -397,6 +397,59 @@ describe('Exchange Api Stack', () => {
       });
     });
 
+    describe('trusting the whole account (development)', () => {
+      const ROOT = 'arn:aws:iam::210987654321:root';
+      const synthRoot = () =>
+        synth({
+          routes: [...fixtureRoutes, deleteThingRoute],
+          consumers: {
+            partner: {
+              ...consumers['partner']!,
+              principals: {
+                reader: { arn: ROOT, endpoints: ['getThing'] },
+                writer: { arn: ROOT, endpoints: ['createThing', 'deleteThing'] },
+              },
+            },
+          },
+        });
+
+      test('each role still has its own endpoints and requires the external ID', () => {
+        const { template } = synthRoot();
+        const role = (name: string) => `development-identifier-exchange-consumer-partner-${name}`;
+
+        for (const name of ['reader', 'writer']) {
+          template.hasResourceProperties('AWS::IAM::Role', {
+            RoleName: role(name),
+            AssumeRolePolicyDocument: {
+              Statement: [
+                {
+                  Effect: 'Allow',
+                  Action: 'sts:AssumeRole',
+                  Principal: { AWS: ROOT },
+                  Condition: { StringEquals: { 'sts:ExternalId': 'external-id' } },
+                },
+              ],
+            },
+          });
+        }
+        expect(invokable(template, role('reader'))).toEqual(['v1/GET/things/*']);
+        expect(invokable(template, role('writer'))).toEqual([
+          'v1/POST/things',
+          'v1/DELETE/things/*',
+        ]);
+      });
+
+      test('the config secret names the account once', () => {
+        const { template } = synthRoot();
+
+        template.hasResourceProperties('AWS::SecretsManager::ResourcePolicy', {
+          ResourcePolicy: {
+            Statement: [Match.objectLike({ Sid: 'ConsumerRead', Principal: { AWS: ROOT } })],
+          },
+        });
+      });
+    });
+
     test('consumers can decrypt with the config key only through Secrets Manager', () => {
       const { template } = synthConsumers();
       const keys = Object.values(template.findResources('AWS::KMS::Key'));

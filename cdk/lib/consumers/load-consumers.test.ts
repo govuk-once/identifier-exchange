@@ -2,7 +2,7 @@ import * as cdk from 'aws-cdk-lib';
 import { GDSEnv } from '@govuk-connect/dev';
 import { describe, expect, test, vi } from 'vitest';
 import { type AppContext, ContextHelper } from '../utils/context-helper.js';
-import { loadConsumers, syncConsumers } from './load-consumers.js';
+import { allowsAccountPrincipals, loadConsumers, syncConsumers } from './load-consumers.js';
 
 const consumers = {
   partner: {
@@ -15,6 +15,23 @@ const consumers = {
   },
 };
 const JSON_VALUE = JSON.stringify(consumers);
+const withRoot = {
+  partner: {
+    ...consumers.partner,
+    principals: { reader: { arn: 'arn:aws:iam::210987654321:root', endpoints: ['getThing'] } },
+  },
+};
+
+describe('allowsAccountPrincipals', () => {
+  test.each([
+    [GDSEnv.DEVELOPMENT, true],
+    [GDSEnv.PRODUCTION, false],
+    ['staging', false],
+    ['testing', false],
+  ])('%s: %s', (environment, expected) => {
+    expect(allowsAccountPrincipals(environment)).toBe(expected);
+  });
+});
 const OPERATION_IDS = ['getThing'];
 
 describe('syncConsumers', () => {
@@ -37,6 +54,21 @@ describe('syncConsumers', () => {
     run();
 
     expect(write).toHaveBeenCalledExactlyOnceWith('/consumers', '{}');
+  });
+
+  test('allows account principals only when told to', () => {
+    const json = JSON.stringify(withRoot);
+
+    expect(sync(json).run).toThrow('must be the ARN of a specific IAM role or user');
+    const write = vi.fn();
+    syncConsumers({
+      json,
+      parameterName: '/consumers',
+      operationIds: OPERATION_IDS,
+      allowAccountPrincipals: true,
+      write,
+    });
+    expect(write).toHaveBeenCalledExactlyOnceWith('/consumers', json);
   });
 
   test.each(['{"partner":{}}', ' '])('does not write an invalid value: %j', (json) => {
@@ -88,6 +120,16 @@ describe('loadConsumers', () => {
 
     expect(result()).toEqual(consumers);
     expect(read).not.toHaveBeenCalled();
+  });
+
+  test('development accepts an account root principal', () => {
+    expect(load(JSON.stringify(withRoot)).result()).toEqual(withRoot);
+  });
+
+  test('production rejects an account root principal, even if SSM holds one', () => {
+    const { result } = load(JSON.stringify(withRoot), { environment: GDSEnv.PRODUCTION });
+
+    expect(result).toThrow('must be the ARN of a specific IAM role or user');
   });
 
   test('validates context, including an empty value', () => {

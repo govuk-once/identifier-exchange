@@ -58,6 +58,44 @@ describe('parseConsumers', () => {
     );
   });
 
+  describe('with allowAccountPrincipals (development)', () => {
+    const ROOT = 'arn:aws:iam::210987654321:root';
+    const parseDev = (principals: object) =>
+      parseConsumers(JSON.stringify({ partner: { ...partner, principals } }), OPERATION_IDS, {
+        allowAccountPrincipals: true,
+      });
+
+    test('accepts the account root for every principal', () => {
+      const principals = { reader: { ...reader, arn: ROOT }, writer: { ...writer, arn: ROOT } };
+
+      expect(parseDev(principals)['partner']?.principals).toEqual(principals);
+    });
+
+    test('still accepts specific roles', () => {
+      expect(parseDev({ reader, writer })['partner']?.principals).toEqual({ reader, writer });
+    });
+
+    test("rejects another account's root", () => {
+      const arn = 'arn:aws:iam::999999999999:root';
+
+      expect(() => parseDev({ reader: { ...reader, arn } })).toThrow(
+        'partner.principals.reader.arn: must be in the account in accountId',
+      );
+    });
+
+    test.each(['arn:aws:iam::210987654321:role/*', '*'])('still rejects principal %s', (arn) => {
+      expect(() => parseDev({ reader: { ...reader, arn } })).toThrow(
+        'partner.principals.reader.arn: must be the ARN of a specific IAM role or user, or an account root',
+      );
+    });
+
+    test('still rejects one role listed twice', () => {
+      expect(() => parseDev({ reader, writer: { ...writer, arn: reader.arn } })).toThrow(
+        'partner.principals.writer.arn: is already another principal',
+      );
+    });
+  });
+
   test('rejects a principal in another account', () => {
     const arn = 'arn:aws:iam::999999999999:role/reader';
 

@@ -65,7 +65,10 @@ export class ApiConsumerConfig extends Construct {
     this.secret.addToResourcePolicy(
       new iam.PolicyStatement({
         sid: 'ConsumerRead',
-        principals: principals.map((principal) => principal.principal),
+        // Principals may share an account root ARN in development.
+        principals: [...new Set(principals.map(({ principal }) => principal.arn))].map(
+          (arn) => new iam.ArnPrincipal(arn),
+        ),
         actions: ['secretsmanager:GetSecretValue'],
         resources: ['*'],
       }),

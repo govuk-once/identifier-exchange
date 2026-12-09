@@ -62,7 +62,7 @@ const TABLES = [
     scope TEXT,
     scope_id TEXT,
     idx_id UUID,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     ttl TIMESTAMPTZ
   )`,
     indexes: [

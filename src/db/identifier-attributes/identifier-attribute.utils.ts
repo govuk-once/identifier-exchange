@@ -1,21 +1,20 @@
-import type { ExchangedIdentifier } from '../linked-identifiers/exchange-identifier.query.js';
+import type { ExchangedIdentity } from '../linked-identifiers/exchange-identifier.query.js';
 import type { EncryptedAttribute, LinkedAttribute } from './identifier-attribute.js';
 
-/** Replaces each attribute's ciphertext with its plaintext and drops the data key. */
-export const decryptIdentifierAttributes = (
-  links: readonly ExchangedIdentifier[],
+/**
+ * Replaces each attribute's ciphertext with its plaintext and drops the data
+ * key and row ids.
+ */
+export const decryptIdentifierAttributes = async (
+  { attributes, ...identity }: ExchangedIdentity,
   decrypt: (attribute: EncryptedAttribute) => Promise<string>,
-): Promise<ExchangedIdentifier<LinkedAttribute>[]> =>
-  Promise.all(
-    links.map(async ({ attributes, ...link }) => ({
-      ...link,
-      attributes: await Promise.all(
-        attributes.map(async (attribute) => ({
-          id: attribute.id,
-          name: attribute.name,
-          value: await decrypt(attribute),
-          createdAt: attribute.createdAt,
-        })),
-      ),
+): Promise<ExchangedIdentity<LinkedAttribute>> => ({
+  ...identity,
+  attributes: await Promise.all(
+    attributes.map(async (attribute) => ({
+      name: attribute.name,
+      value: await decrypt(attribute),
+      createdAt: attribute.createdAt,
     })),
-  );
+  ),
+});

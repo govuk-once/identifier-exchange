@@ -15,7 +15,7 @@
     "/exchange/{service}/{serviceId}/{linkedService}": {
       "get": {
         "operationId": "exchangeIdentifier",
-        "summary": "Exchange an identifier for its linked identifier(s) in another service",
+        "summary": "Exchange an identifier for its one linked identifier in another service",
         "parameters": [
           {
             "name": "service",
@@ -47,7 +47,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Linked identifier(s) in linkedService found in the caller’s idx_id group",
+            "description": "The identifier in linkedService linked to the caller (unscoped links only)",
             "content": {
               "application/json": {
                 "schema": {
@@ -62,99 +62,38 @@
                     "linkedService": {
                       "type": "string"
                     },
-                    "linkedIdentifiers": {
-                      "minItems": 1,
+                    "exchangedId": {
+                      "type": "string"
+                    },
+                    "exchangedService": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "attributes": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                          },
-                          "service": {
+                          "name": {
                             "type": "string"
                           },
-                          "serviceId": {
+                          "value": {
                             "type": "string"
-                          },
-                          "linkedService": {
-                            "type": "string"
-                          },
-                          "linkedServiceId": {
-                            "type": "string"
-                          },
-                          "scope": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "scopeId": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "idxId": {
-                            "nullable": true,
-                            "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "exchangedId": {
-                            "type": "string"
-                          },
-                          "exchangedService": {
-                            "type": "string"
-                          },
-                          "attributes": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "id": {
-                                  "type": "string",
-                                  "format": "uuid",
-                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                },
-                                "name": {
-                                  "type": "string"
-                                },
-                                "value": {
-                                  "type": "string"
-                                },
-                                "createdAt": {
-                                  "type": "string",
-                                  "format": "date-time",
-                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                                }
-                              },
-                              "required": [
-                                "id",
-                                "name",
-                                "value",
-                                "createdAt"
-                              ],
-                              "additionalProperties": false
-                            }
                           }
                         },
                         "required": [
-                          "id",
-                          "service",
-                          "serviceId",
-                          "linkedService",
-                          "linkedServiceId",
-                          "scope",
-                          "scopeId",
-                          "idxId",
-                          "createdAt",
-                          "exchangedId",
-                          "exchangedService",
-                          "attributes"
+                          "name",
+                          "value",
+                          "createdAt"
                         ],
                         "additionalProperties": false
                       }
@@ -164,7 +103,10 @@
                     "service",
                     "serviceId",
                     "linkedService",
-                    "linkedIdentifiers"
+                    "exchangedId",
+                    "exchangedService",
+                    "createdAt",
+                    "attributes"
                   ],
                   "additionalProperties": false
                 }
@@ -269,6 +211,38 @@
           },
           "404": {
             "description": "The identifier has no idx_id group, or no link to linkedService",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MULTIPLE_LINKED_IDENTIFIERS: the identifier is linked to more than one identifier in linkedService",
             "content": {
               "application/json": {
                 "schema": {

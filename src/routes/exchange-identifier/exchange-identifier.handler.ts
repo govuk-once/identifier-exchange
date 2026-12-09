@@ -1,11 +1,15 @@
 import { KMSClient } from '@aws-sdk/client-kms';
 import { z } from 'zod';
 import { createApiHandler, nullAsEmpty } from '../../api/create-api-handler.js';
-import { NotFoundError } from '../../api/http-errors.js';
+import { ConflictError, NotFoundError } from '../../api/http-errors.js';
 import { requireEnvVars } from '../../api/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import { IdentifierAttributeDto } from '../../db/identifier-attributes/identifier-attribute.js';
-import { findExchangedIdentifiers } from '../../db/linked-identifiers/exchange-identifier.query.js';
+import {
+  exchangedIds,
+  findExchangedIdentifiers,
+  toExchangedIdentity,
+} from '../../db/linked-identifiers/exchange-identifier.query.js';
 import {
   type ExchangeIdentifierResponse,
   exchangeIdentifierPathParams,
@@ -35,33 +39,46 @@ export const handler = createApiHandler(
   async (event, { dsql, runInTransaction, logger }) => {
     const { service, serviceId, linkedService } = event.pathParameters;
 
-    const links = await runInTransaction(dsql.readClient, async (tx) => {
-      const found = await findExchangedIdentifiers(tx, { service, serviceId, linkedService });
-      if (found.length === 0) {
+    const found = await runInTransaction(dsql.readClient, async (tx) => {
+      const links = await findExchangedIdentifiers(tx, { service, serviceId, linkedService });
+      const ids = exchangedIds(links);
+      if (ids.length === 0) {
         throw new NotFoundError(
           'NOT_FOUND',
           `No ${linkedService} identifier linked to ${service} identifier ${serviceId}`,
         );
       }
-      return found;
+      // An unscoped exchange answers with one identity; several means the
+      // links are inconsistent, and picking one could hand back someone else's.
+      if (ids.length > 1) {
+        throw new ConflictError(
+          'MULTIPLE_LINKED_IDENTIFIERS',
+          `${service} identifier ${serviceId} is linked to ${ids.length} ${linkedService} identifiers; expected one`,
+        );
+      }
+      return { identity: toExchangedIdentity(links), linkCount: links.length };
     });
 
     // After the transaction, so no connection is held open during KMS calls.
-    const linkedIdentifiers = await decryptIdentifierAttributes(links, (attribute) =>
-      attributeDto.decryptValue(attribute),
+    const { exchangedId, createdAt, attributes } = await decryptIdentifierAttributes(
+      found.identity,
+      (attribute) => attributeDto.decryptValue(attribute),
     );
 
     logger.info('Identifier exchanged', {
       // 'service' is a reserved Powertools Logger key and would be dropped.
       sourceService: service,
       linkedService,
-      linkCount: linkedIdentifiers.length,
+      linkCount: found.linkCount,
     });
     const body: ExchangeIdentifierResponse = {
       service,
       serviceId,
       linkedService,
-      linkedIdentifiers,
+      exchangedId,
+      exchangedService: linkedService,
+      createdAt,
+      attributes,
     };
     return { statusCode: 200, body };
   },

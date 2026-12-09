@@ -2,8 +2,10 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   EXCHANGE_IDENTIFIER_SQL,
   type ExchangeIdentifierRowDSQL,
+  exchangedIds,
   findExchangedIdentifiers,
   toExchangedIdentifiers,
+  toExchangedIdentity,
 } from './exchange-identifier.query.js';
 
 const APP_ID = '11111111-1111-4111-8111-111111111111';
@@ -11,6 +13,7 @@ const DVLA_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const IDX_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const LINK_1 = '0f0e0d0c-0b0a-4909-8807-060504030201';
 const LINK_2 = '1f0e0d0c-0b0a-4909-8807-060504030201';
+const LINK_3 = '2f0e0d0c-0b0a-4909-8807-060504030201';
 
 export const row = (
   overrides: Partial<ExchangeIdentifierRowDSQL> = {},
@@ -60,6 +63,11 @@ describe('EXCHANGE_IDENTIFIER_SQL', () => {
       'WHEN li.linked_service = $3 THEN li.linked_service_id WHEN li.service = $3 THEN li.service_id',
     );
   });
+
+  test('follows only unscoped links', () => {
+    const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
+    expect(sql).toContain('AND li.scope IS NULL AND li.scope_id IS NULL');
+  });
 });
 
 describe('toExchangedIdentifiers', () => {
@@ -106,6 +114,60 @@ describe('toExchangedIdentifiers', () => {
 
   test('returns nothing for no rows', () => {
     expect(toExchangedIdentifiers([])).toEqual([]);
+  });
+});
+
+describe('exchangedIds', () => {
+  test('lists each identifier once, newest link first', () => {
+    const links = toExchangedIdentifiers([
+      row({ id: LINK_2, exchanged_id: 'dvla-2' }),
+      row({ id: LINK_1 }),
+      row({ id: LINK_3 }),
+    ]);
+
+    expect(exchangedIds(links)).toEqual(['dvla-2', DVLA_ID]);
+  });
+});
+
+describe('toExchangedIdentity', () => {
+  test('is the identifier, the newest link time and its attributes, without row ids', () => {
+    const identity = toExchangedIdentity(
+      toExchangedIdentifiers([row({ ...attributeColumns('a1', 'att1') })]),
+    );
+
+    expect(identity).toEqual({
+      exchangedId: DVLA_ID,
+      createdAt: '2026-11-26T12:00:00.000Z',
+      attributes: [expect.objectContaining({ id: 'a1', name: 'att1', value: 'enc-att1' })],
+    });
+    expect(identity).not.toHaveProperty('id');
+    expect(identity).not.toHaveProperty('scope');
+    expect(identity).not.toHaveProperty('idxId');
+  });
+
+  test('merges links to the same identifier; the newest link wins a shared attribute', () => {
+    const identity = toExchangedIdentity(
+      toExchangedIdentifiers([
+        row({ id: LINK_2, created_at: '2026-11-27 12:00:00+00', ...attributeColumns('n', 'b') }),
+        row({ id: LINK_1, ...attributeColumns('o', 'b') }),
+        row({ id: LINK_1, ...attributeColumns('a', 'a') }),
+      ]),
+    );
+
+    expect(identity.createdAt).toBe('2026-11-27T12:00:00.000Z');
+    expect(identity.attributes.map(({ id, name }) => [name, id])).toEqual([
+      ['a', 'a'],
+      ['b', 'n'],
+    ]);
+  });
+
+  test.each([
+    ['no links', []],
+    ['links to two identifiers', [row({ id: LINK_2, exchanged_id: 'dvla-2' }), row()]],
+  ])('refuses %s', (_, rows) => {
+    expect(() => toExchangedIdentity(toExchangedIdentifiers(rows))).toThrow(
+      'Expected links to one identifier',
+    );
   });
 });
 

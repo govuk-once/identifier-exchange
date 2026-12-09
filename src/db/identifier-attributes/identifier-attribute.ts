@@ -32,9 +32,8 @@ export interface IdentifierAttribute {
   createdAt: string;
 }
 
-/** An attribute as returned to callers: decrypted, without its data key. */
+/** An attribute as returned to callers: decrypted, without its data key or row ids. */
 export interface LinkedAttribute {
-  id: string;
   name: string;
   value: string;
   /** ISO 8601, UTC. */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
-  exchangedIdentifierResponse,
   exchangeIdentifierPathParams,
+  exchangeIdentifierSuccessResponse,
 } from './exchange-identifier/exchange-identifier.route.js';
 import {
   linkedIdentifierResponse,
@@ -12,7 +12,7 @@ import {
   unlinkIdentifierQueryParams,
 } from './unlink-identifier/unlink-identifier.route.js';
 
-// Service identifiers are TEXT (20261208194846_create_initial_schema):
+// Service identifiers are TEXT (20261203171249_change_service_ids_to_text):
 // a service's own ids need not be UUIDs.
 const SERVICE_ID = 'AB123456C';
 const LINKED_SERVICE_ID = 'driver-0042';
@@ -62,10 +62,13 @@ describe('service ids', () => {
 
     expect(linkedIdentifierResponse.safeParse(link).success).toBe(true);
     expect(
-      exchangedIdentifierResponse.safeParse({
-        ...link,
+      exchangeIdentifierSuccessResponse.safeParse({
+        service: 'HMRC',
+        serviceId: SERVICE_ID,
+        linkedService: 'DVLA',
         exchangedId: LINKED_SERVICE_ID,
         exchangedService: 'DVLA',
+        createdAt: link.createdAt,
         attributes: [],
       }).success,
     ).toBe(true);

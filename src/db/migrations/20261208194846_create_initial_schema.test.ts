@@ -51,6 +51,7 @@ describe('20261208194846_create_initial_schema', () => {
     expect(linked).toContain('service_id TEXT NOT NULL');
     expect(linked).toContain('linked_service_id TEXT NOT NULL');
     expect(linked).toContain('idx_id UUID');
+    expect(linked).toContain('ttl TIMESTAMPTZ');
     expect(starting(fake, 'CREATE TABLE')).toHaveLength(2);
     expect(changes(fake).filter((s) => s.includes(' INDEX ASYNC IF NOT EXISTS '))).toHaveLength(5);
   });

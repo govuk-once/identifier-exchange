@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS linked_identifiers (
     scope_id TEXT,
     idx_id UUID,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    ttl TIMESTAMPTZ
 );
 
 -- At most one idx anchor per (service, service_id); non-anchor rows are not

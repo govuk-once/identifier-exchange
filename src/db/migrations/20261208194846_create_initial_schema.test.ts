@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { FakeDb, MIGRATOR_ENV } from '../migrator/testing.js';
+import { FakeDb, MIGRATOR_ENV } from '../migrator/migrator-testing.js';
 import { down, up } from './20261208194846_create_initial_schema.js';
 
 const ROLES = [

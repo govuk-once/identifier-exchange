@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { schemaCreates, schemaStatements } from './testing.js';
+import { schemaCreates, schemaStatements } from './schema-testing.js';
 
 describe('identifier_attributes schema', () => {
   test('the initial migration creates exactly what identifier_attributes.sql defines', async () => {

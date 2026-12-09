@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { FakeDb, MIGRATOR_ENV } from '../migrator/testing.js';
+import { FakeDb, MIGRATOR_ENV } from '../migrator/migrator-testing.js';
 import { migrations } from './index.js';
 
 const FILE_NAME = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_[a-z0-9]+(?:_[a-z0-9]+)*\.ts$/;

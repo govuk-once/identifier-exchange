@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
 import { migrations } from '../migrations/index.js';
-import { FakeDb, MIGRATOR_ENV } from '../migrator/testing.js';
+import { FakeDb, MIGRATOR_ENV } from '../migrator/migrator-testing.js';
 
 /** A statement with layout and identifier quoting removed, for comparison. */
 export const normalise = (statement: string): string =>

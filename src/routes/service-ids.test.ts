@@ -12,7 +12,7 @@ import {
   unlinkIdentifierQueryParams,
 } from './unlink-identifier/unlink-identifier.route.js';
 
-// Service identifiers are TEXT (20261203171249_change_service_ids_to_text):
+// Service identifiers are TEXT (20261208194846_create_initial_schema):
 // a service's own ids need not be UUIDs.
 const SERVICE_ID = 'AB123456C';
 const LINKED_SERVICE_ID = 'driver-0042';

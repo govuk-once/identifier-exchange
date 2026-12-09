@@ -8,10 +8,9 @@
 -- see IdentifierAttributeDto); data_key holds that data key as wrapped by
 -- KMS. DSQL's own encryption at rest is cluster-wide, not per column.
 --
--- This file is the reference schema for Aurora DSQL. The migration
--- src/db/migrations/20261126152208_create_identifier_attributes.ts applies
--- it, one statement per transaction, and identifier-attributes.schema.test.ts
--- keeps the two in step.
+-- This file is the reference schema for Aurora DSQL, as the migrations leave
+-- it: src/db/migrations/20261208194846_create_initial_schema.ts creates it,
+-- and identifier-attributes.schema.test.ts keeps the two in step.
 
 CREATE TABLE IF NOT EXISTS identifier_attributes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

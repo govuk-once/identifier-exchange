@@ -56,7 +56,7 @@ export const handler = createApiHandler(
           `${service} identifier ${serviceId} is linked to ${ids.length} ${linkedService} identifiers; expected one`,
         );
       }
-      return { identity: toExchangedIdentity(links), linkCount: links.length };
+      return { identity: toExchangedIdentity(links) };
     });
 
     // After the transaction, so no connection is held open during KMS calls.
@@ -69,7 +69,6 @@ export const handler = createApiHandler(
       // 'service' is a reserved Powertools Logger key and would be dropped.
       sourceService: service,
       linkedService,
-      linkCount: found.linkCount,
     });
     const body: ExchangeIdentifierResponse = {
       service,

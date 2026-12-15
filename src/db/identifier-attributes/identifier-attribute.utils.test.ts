@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import {
   toExchangedIdentifiers,
-  toExchangedIdentity,
+  toResolvedIdentifier,
 } from '../linked-identifiers/exchange-identifier.query.js';
 import { attributeColumns, row } from '../linked-identifiers/exchange-identifier.query.test.js';
 import { decryptIdentifierAttributes } from './identifier-attribute.utils.js';
@@ -9,7 +9,7 @@ import { decryptIdentifierAttributes } from './identifier-attribute.utils.js';
 const LINK_1 = '0f0e0d0c-0b0a-4909-8807-060504030201';
 
 const identity = () =>
-  toExchangedIdentity(toExchangedIdentifiers([row(attributeColumns('a1', 'att1'))]));
+  toResolvedIdentifier(toExchangedIdentifiers([row(attributeColumns('a1', 'att1'))]));
 
 describe('decryptIdentifierAttributes', () => {
   test('replaces ciphertext with plaintext and drops the data key and row ids', async () => {

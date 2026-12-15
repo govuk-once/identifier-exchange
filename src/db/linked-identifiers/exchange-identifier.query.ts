@@ -149,7 +149,7 @@ export const findExchangedIdentifiers = async (
  * from every link that resolves to it, so it carries no link's own id or
  * scope.
  */
-export interface ExchangedIdentity<TAttribute = IdentifierAttribute> {
+export interface ResolvedIdentifier<TAttribute = IdentifierAttribute> {
   /** The identifier in the target service. */
   exchangedId: string;
   /** When the newest of its links was made. ISO 8601, UTC. */
@@ -169,7 +169,7 @@ export const exchangedIds = (links: readonly ExchangedIdentifier[]): string[] =>
  * query returns them. Throws if they resolve to none or to several: the
  * caller decides what that means.
  */
-export const toExchangedIdentity = (links: readonly ExchangedIdentifier[]): ExchangedIdentity => {
+export const toResolvedIdentifier = (links: readonly ExchangedIdentifier[]): ResolvedIdentifier => {
   const [newest] = links;
   if (!newest || exchangedIds(links).length !== 1) {
     throw new Error(`Expected links to one identifier, got ${exchangedIds(links).length}`);

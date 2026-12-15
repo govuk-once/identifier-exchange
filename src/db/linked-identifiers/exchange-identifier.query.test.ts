@@ -5,7 +5,7 @@ import {
   exchangedIds,
   findExchangedIdentifiers,
   toExchangedIdentifiers,
-  toExchangedIdentity,
+  toResolvedIdentifier,
 } from './exchange-identifier.query.js';
 
 const APP_ID = '11111111-1111-4111-8111-111111111111';
@@ -129,9 +129,9 @@ describe('exchangedIds', () => {
   });
 });
 
-describe('toExchangedIdentity', () => {
+describe('toResolvedIdentifier', () => {
   test('is the identifier, the newest link time and its attributes, without row ids', () => {
-    const identity = toExchangedIdentity(
+    const identity = toResolvedIdentifier(
       toExchangedIdentifiers([row({ ...attributeColumns('a1', 'att1') })]),
     );
 
@@ -146,7 +146,7 @@ describe('toExchangedIdentity', () => {
   });
 
   test('merges links to the same identifier; the newest link wins a shared attribute', () => {
-    const identity = toExchangedIdentity(
+    const identity = toResolvedIdentifier(
       toExchangedIdentifiers([
         row({ id: LINK_2, created_at: '2026-11-27 12:00:00+00', ...attributeColumns('n', 'b') }),
         row({ id: LINK_1, ...attributeColumns('o', 'b') }),
@@ -165,7 +165,7 @@ describe('toExchangedIdentity', () => {
     ['no links', []],
     ['links to two identifiers', [row({ id: LINK_2, exchanged_id: 'dvla-2' }), row()]],
   ])('refuses %s', (_, rows) => {
-    expect(() => toExchangedIdentity(toExchangedIdentifiers(rows))).toThrow(
+    expect(() => toResolvedIdentifier(toExchangedIdentifiers(rows))).toThrow(
       'Expected links to one identifier',
     );
   });

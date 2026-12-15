@@ -8,7 +8,7 @@ import { IdentifierAttributeDto } from '../../db/identifier-attributes/identifie
 import {
   exchangedIds,
   findExchangedIdentifiers,
-  toExchangedIdentity,
+  toResolvedIdentifier,
 } from '../../db/linked-identifiers/exchange-identifier.query.js';
 import {
   type ExchangeIdentifierResponse,
@@ -56,7 +56,7 @@ export const handler = createApiHandler(
           `${service} identifier ${serviceId} is linked to ${ids.length} ${linkedService} identifiers; expected one`,
         );
       }
-      return { identity: toExchangedIdentity(links) };
+      return { identity: toResolvedIdentifier(links) };
     });
 
     // After the transaction, so no connection is held open during KMS calls.

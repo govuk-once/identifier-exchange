@@ -1,4 +1,4 @@
-import type { ExchangedIdentity } from '../linked-identifiers/exchange-identifier.query.js';
+import type { ResolvedIdentifier } from '../linked-identifiers/exchange-identifier.query.js';
 import type { EncryptedAttribute, LinkedAttribute } from './identifier-attribute.js';
 
 /**
@@ -6,9 +6,9 @@ import type { EncryptedAttribute, LinkedAttribute } from './identifier-attribute
  * key and row ids.
  */
 export const decryptIdentifierAttributes = async (
-  { attributes, ...identity }: ExchangedIdentity,
+  { attributes, ...identity }: ResolvedIdentifier,
   decrypt: (attribute: EncryptedAttribute) => Promise<string>,
-): Promise<ExchangedIdentity<LinkedAttribute>> => ({
+): Promise<ResolvedIdentifier<LinkedAttribute>> => ({
   ...identity,
   attributes: await Promise.all(
     attributes.map(async (attribute) => ({

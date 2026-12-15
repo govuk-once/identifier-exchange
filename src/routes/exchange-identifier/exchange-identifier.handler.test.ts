@@ -14,6 +14,8 @@ const DVLA_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const IDX_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const LINK_ID = '0f0e0d0c-0b0a-4909-8807-060504030201';
 const ATTRIBUTE_ID = '2f0e0d0c-0b0a-4909-8807-060504030201';
+const OTHER_LINK_ID = '3f0e0d0c-0b0a-4909-8807-060504030201';
+const OTHER_DVLA_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 // The handler builds its pools and KMS client at import, so the environment
 // and the pool factory have to be in place first.
@@ -172,7 +174,7 @@ describe('exchangeIdentifier handler', () => {
     expect(db.release).toHaveBeenCalledOnce();
   });
 
-  test('exchanges forward (App -> DVLA), binding the path parameters', async () => {
+  test('exchanges forward (App -> DVLA) to one identity, binding the path parameters', async () => {
     db.state.rows = [linkRow('DVLA')];
 
     const result = await handler(
@@ -187,22 +189,10 @@ describe('exchangeIdentifier handler', () => {
       service: 'App',
       serviceId: APP_ID,
       linkedService: 'DVLA',
-      linkedIdentifiers: [
-        {
-          id: LINK_ID,
-          service: 'App',
-          serviceId: APP_ID,
-          linkedService: 'DVLA',
-          linkedServiceId: DVLA_ID,
-          scope: null,
-          scopeId: null,
-          idxId: IDX_ID,
-          createdAt: '2026-11-26T12:00:00.000Z',
-          exchangedId: DVLA_ID,
-          exchangedService: 'DVLA',
-          attributes: [],
-        },
-      ],
+      exchangedId: DVLA_ID,
+      exchangedService: 'DVLA',
+      createdAt: '2026-11-26T12:00:00.000Z',
+      attributes: [],
     });
     expect(kmsSend).not.toHaveBeenCalled();
   });
@@ -217,9 +207,7 @@ describe('exchangeIdentifier handler', () => {
 
     expect(result.statusCode).toBe(200);
     expect(db.statements[1]?.params).toEqual(['DVLA', DVLA_ID, 'App']);
-    expect(body(result)).toMatchObject({
-      linkedIdentifiers: [{ exchangedId: APP_ID, exchangedService: 'App' }],
-    });
+    expect(body(result)).toMatchObject({ exchangedId: APP_ID, exchangedService: 'App' });
   });
 
   test('returns decrypted attributes without their ciphertext or data key', async () => {
@@ -240,22 +228,101 @@ describe('exchangeIdentifier handler', () => {
     );
 
     expect(result.statusCode).toBe(200);
-    expect(body(result)).toMatchObject({
-      linkedIdentifiers: [
-        {
-          attributes: [
-            {
-              id: ATTRIBUTE_ID,
-              name: 'drivingLicence',
-              value: 'ELLIS801234AB9CD',
-              createdAt: '2026-11-26T12:30:00.000Z',
-            },
-          ],
-        },
-      ],
-    });
+    expect(exchangeIdentifierSuccessResponse.parse(body(result)).attributes).toEqual([
+      { name: 'drivingLicence', value: 'ELLIS801234AB9CD', createdAt: '2026-11-26T12:30:00.000Z' },
+    ]);
     expect(result.body).not.toContain(encrypted.value);
     expect(result.body).not.toContain(encrypted.dataKey);
+  });
+
+  test('never returns row ids, the idx_id or scope', async () => {
+    const encrypted = await encryptor.encryptValue(LINK_ID, 'drivingLicence', 'ELLIS801234AB9CD');
+    db.state.rows = [
+      linkRow('DVLA', {
+        attribute_id: ATTRIBUTE_ID,
+        attribute_name: 'drivingLicence',
+        attribute_value: encrypted.value,
+        attribute_data_key: encrypted.dataKey,
+        attribute_created_at: new Date('2026-11-26T12:30:00Z'),
+      }),
+    ];
+
+    const result = await handler(
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
+      lambdaContext,
+    );
+
+    for (const internal of [LINK_ID, ATTRIBUTE_ID, IDX_ID, '"id"', '"scope', '"idxId"']) {
+      expect(result.body).not.toContain(internal);
+    }
+  });
+
+  test('merges links that resolve to the same identifier, newest first', async () => {
+    const older = await encryptor.encryptValue(LINK_ID, 'drivingLicence', 'OLD');
+    const newer = await encryptor.encryptValue(OTHER_LINK_ID, 'drivingLicence', 'NEW');
+    const expiry = await encryptor.encryptValue(LINK_ID, 'expiresAt', '1767225600');
+    const attribute = (name: string, { value, dataKey }: { value: string; dataKey: string }) => ({
+      attribute_id: randomUUID(),
+      attribute_name: name,
+      attribute_value: value,
+      attribute_data_key: dataKey,
+      attribute_created_at: new Date('2026-11-26T12:30:00Z'),
+    });
+    // The same App <-> DVLA pair, also stored the other way round, later.
+    db.state.rows = [
+      linkRow('DVLA', {
+        id: OTHER_LINK_ID,
+        service: 'DVLA',
+        service_id: DVLA_ID,
+        linked_service: 'App',
+        linked_service_id: APP_ID,
+        created_at: new Date('2026-11-27T12:00:00Z'),
+        ...attribute('drivingLicence', newer),
+      }),
+      linkRow('DVLA', attribute('drivingLicence', older)),
+      linkRow('DVLA', attribute('expiresAt', expiry)),
+    ];
+
+    const result = await handler(
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
+      lambdaContext,
+    );
+
+    expect(result.statusCode).toBe(200);
+    const parsed = exchangeIdentifierSuccessResponse.parse(body(result));
+    expect(parsed.exchangedId).toBe(DVLA_ID);
+    expect(parsed.createdAt).toBe('2026-11-27T12:00:00.000Z');
+    expect(parsed.attributes.map(({ name, value }) => [name, value])).toEqual([
+      ['drivingLicence', 'NEW'],
+      ['expiresAt', '1767225600'],
+    ]);
+  });
+
+  test('returns 409 when linked to more than one identifier, after rolling back', async () => {
+    db.state.rows = [
+      linkRow('DVLA', {
+        id: OTHER_LINK_ID,
+        linked_service_id: OTHER_DVLA_ID,
+        exchanged_id: OTHER_DVLA_ID,
+      }),
+      linkRow('DVLA'),
+    ];
+
+    const result = await handler(
+      event({ service: 'App', serviceId: APP_ID, linkedService: 'DVLA' }),
+      lambdaContext,
+    );
+
+    expect(result.statusCode).toBe(409);
+    expect(apiErrorResponse.parse(body(result))).toEqual({
+      code: 'MULTIPLE_LINKED_IDENTIFIERS',
+      message: `App identifier ${APP_ID} is linked to 2 DVLA identifiers; expected one`,
+      requestId: 'request-1',
+    });
+    expect(result.body).not.toContain(DVLA_ID);
+    expect(result.body).not.toContain(OTHER_DVLA_ID);
+    expect(db.statements.at(-1)?.sql).toBe('ROLLBACK');
+    expect(kmsSend).not.toHaveBeenCalled();
   });
 
   test('returns a generic 500 when an attribute fails to decrypt', async () => {

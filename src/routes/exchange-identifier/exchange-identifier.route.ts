@@ -13,35 +13,28 @@ export type ExchangeIdentifierPathParams = z.infer<typeof exchangeIdentifierPath
 
 // 2. Output response schemas
 export const linkedAttributeResponse = z.object({
-  id: z.uuid(),
   name: z.string(),
   /** Decrypted. */
   value: z.string(),
   createdAt: z.iso.datetime(),
 });
 
-export const exchangedIdentifierResponse = z.object({
-  id: z.uuid(),
-  service: z.string(),
-  serviceId: z.string(),
-  linkedService: z.string(),
-  linkedServiceId: z.string(),
-  scope: z.string().nullable(),
-  scopeId: z.string().nullable(),
-  idxId: z.uuid().nullable(),
-  createdAt: z.iso.datetime(),
-  /** The identifier in the requested linkedService, whichever side of the link it is on. */
-  exchangedId: z.string(),
-  exchangedService: z.string(),
-  attributes: z.array(linkedAttributeResponse),
-});
-
+/**
+ * The single identity serviceId has in linkedService. No row ids or scope:
+ * those are IDX's own, and this exchange only follows unscoped links.
+ */
 export const exchangeIdentifierSuccessResponse = z.object({
   service: z.string(),
   serviceId: z.string(),
   linkedService: z.string(),
-  /** Newest link first. */
-  linkedIdentifiers: z.array(exchangedIdentifierResponse).min(1),
+  /** The identifier in linkedService, whichever side of the link it was stored on. */
+  exchangedId: z.string(),
+  /** The service exchangedId belongs to: linkedService. */
+  exchangedService: z.string(),
+  /** When the newest link to it was made. */
+  createdAt: z.iso.datetime(),
+  /** By name, from every link to it; the newest link's wins a shared name. */
+  attributes: z.array(linkedAttributeResponse),
 });
 
 export type ExchangeIdentifierResponse = z.infer<typeof exchangeIdentifierSuccessResponse>;
@@ -51,7 +44,7 @@ export const exchangeIdentifierRoute = defineRoute({
   operationId: 'exchangeIdentifier',
   method: 'GET',
   path: '/exchange/{service}/{serviceId}/{linkedService}',
-  summary: 'Exchange an identifier for its linked identifier(s) in another service',
+  summary: 'Exchange an identifier for its one linked identifier in another service',
   handler: {
     entry: 'src/routes/exchange-identifier/exchange-identifier.handler.ts',
     databaseAccess: 'readonly',
@@ -61,7 +54,7 @@ export const exchangeIdentifierRoute = defineRoute({
   },
   responses: {
     200: {
-      description: 'Linked identifier(s) in linkedService found in the caller’s idx_id group',
+      description: 'The identifier in linkedService linked to the caller (unscoped links only)',
       schema: exchangeIdentifierSuccessResponse,
     },
     400: { description: 'Invalid path parameters', schema: apiErrorResponse },
@@ -69,6 +62,11 @@ export const exchangeIdentifierRoute = defineRoute({
     403: { description: 'Missing or invalid SigV4 signature', schema: apiErrorResponse },
     404: {
       description: 'The identifier has no idx_id group, or no link to linkedService',
+      schema: apiErrorResponse,
+    },
+    409: {
+      description:
+        'MULTIPLE_LINKED_IDENTIFIERS: the identifier is linked to more than one identifier in linkedService',
       schema: apiErrorResponse,
     },
     500: { description: 'Unexpected error', schema: apiErrorResponse },

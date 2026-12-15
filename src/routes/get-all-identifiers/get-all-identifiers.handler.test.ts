@@ -45,11 +45,14 @@ const { handler } = await import('./get-all-identifiers.handler.js');
 
 const lambdaContext = { awsRequestId: 'aws-request-1' } as Context;
 
-const event = (pathParameters: Record<string, string> | null) =>
+const event = (
+  pathParameters: Record<string, string> | null,
+  queryStringParameters: Record<string, string> | null = null,
+) =>
   ({
     body: null,
     pathParameters,
-    queryStringParameters: null,
+    queryStringParameters,
     requestContext: { requestId: 'request-1' },
   }) as unknown as APIGatewayProxyEvent;
 
@@ -120,13 +123,13 @@ describe('getAllIdentifiers handler', () => {
     expect(db.release).toHaveBeenCalledOnce();
   });
 
-  test('returns all linked identifiers for the caller, binding the path parameters', async () => {
+  test('returns unscoped linked identifiers when no scope is given', async () => {
     db.state.rows = [linkRow()];
 
     const result = await handler(event({ service: 'App', serviceId: APP_ID }), lambdaContext);
 
     expect(result.statusCode).toBe(200);
-    expect(db.statements[1]?.params).toEqual(['App', APP_ID]);
+    expect(db.statements[1]?.params).toEqual(['App', APP_ID, null, null]);
     expect(db.statements.at(-1)?.sql).toBe('COMMIT');
     expect(getAllIdentifiersSuccessResponse.parse(body(result))).toEqual({
       service: 'App',
@@ -137,12 +140,65 @@ describe('getAllIdentifiers handler', () => {
           serviceId: APP_ID,
           linkedService: 'DVLA',
           linkedServiceId: DVLA_ID,
-          scope: null,
-          scopeId: null,
           createdAt: '2026-11-26T12:00:00.000Z',
         },
       ],
     });
+  });
+
+  test('returns scoped linked identifiers and includes scope in items', async () => {
+    db.state.rows = [linkRow({ scope: 'driving', scope_id: null })];
+
+    const result = await handler(
+      event({ service: 'App', serviceId: APP_ID }, { scope: 'driving' }),
+      lambdaContext,
+    );
+
+    expect(result.statusCode).toBe(200);
+    expect(db.statements[1]?.params).toEqual(['App', APP_ID, 'driving', null]);
+    expect(getAllIdentifiersSuccessResponse.parse(body(result))).toEqual({
+      service: 'App',
+      serviceId: APP_ID,
+      linkedIdentifiers: [
+        {
+          service: 'App',
+          serviceId: APP_ID,
+          linkedService: 'DVLA',
+          linkedServiceId: DVLA_ID,
+          scope: 'driving',
+          createdAt: '2026-11-26T12:00:00.000Z',
+        },
+      ],
+    });
+  });
+
+  test('includes scopeId in items when scope and scopeId are requested', async () => {
+    db.state.rows = [linkRow({ scope: 'driving', scope_id: 'scope-1' })];
+
+    const result = await handler(
+      event({ service: 'App', serviceId: APP_ID }, { scope: 'driving', scopeId: 'scope-1' }),
+      lambdaContext,
+    );
+
+    expect(result.statusCode).toBe(200);
+    expect(db.statements[1]?.params).toEqual(['App', APP_ID, 'driving', 'scope-1']);
+    expect(body(result)).toMatchObject({
+      linkedIdentifiers: [{ scope: 'driving', scopeId: 'scope-1' }],
+    });
+  });
+
+  test('rejects scopeId without scope', async () => {
+    const result = await handler(
+      event({ service: 'App', serviceId: APP_ID }, { scopeId: 'scope-1' }),
+      lambdaContext,
+    );
+
+    expect(result.statusCode).toBe(400);
+    expect(apiErrorResponse.parse(body(result))).toMatchObject({
+      code: 'BAD_REQUEST',
+      details: ['scopeId: scopeId requires scope'],
+    });
+    expect(db.pool.connect).not.toHaveBeenCalled();
   });
 
   test('returns multiple linked identifiers across different services', async () => {

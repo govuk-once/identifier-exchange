@@ -7,6 +7,7 @@ import { getAllIdentifiers } from '../../db/linked-identifiers/get-all-identifie
 import {
   type GetAllIdentifiersResponse,
   getAllIdentifiersPathParams,
+  getAllIdentifiersQueryParams,
 } from '../../routes/get-all-identifiers/get-all-identifiers.route.js';
 
 const { CLUSTER_ENDPOINT } = requireEnvVars('CLUSTER_ENDPOINT');
@@ -15,14 +16,21 @@ const dsqlClients = createDsqlClients(['read'], { host: CLUSTER_ENDPOINT });
 
 const requestSchema = z.looseObject({
   pathParameters: nullAsEmpty(getAllIdentifiersPathParams),
+  queryStringParameters: nullAsEmpty(getAllIdentifiersQueryParams),
 });
 
 export const handler = createApiHandler(
   async (event, { dsql, runInTransaction, logger }) => {
     const { service, serviceId } = event.pathParameters;
+    const { scope, scopeId } = event.queryStringParameters;
 
     const links = await runInTransaction(dsql.readClient, async (tx) => {
-      const found = await getAllIdentifiers(tx, { service, serviceId });
+      const found = await getAllIdentifiers(tx, {
+        service,
+        serviceId,
+        ...(scope !== undefined && { scope }),
+        ...(scopeId !== undefined && { scopeId }),
+      });
       if (found.length === 0) {
         throw new NotFoundError(
           'NOT_FOUND',
@@ -33,22 +41,14 @@ export const handler = createApiHandler(
     });
 
     const linkedIdentifiers = links.map(
-      ({
+      ({ service: s, serviceId: sId, linkedService, linkedServiceId, createdAt }) => ({
         service: s,
         serviceId: sId,
         linkedService,
         linkedServiceId,
-        scope,
-        scopeId,
         createdAt,
-      }) => ({
-        service: s,
-        serviceId: sId,
-        linkedService,
-        linkedServiceId,
-        scope,
-        scopeId,
-        createdAt,
+        ...(scope !== undefined && { scope }),
+        ...(scopeId !== undefined && { scopeId }),
       }),
     );
 

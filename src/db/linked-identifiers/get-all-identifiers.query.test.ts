@@ -48,8 +48,14 @@ describe('GET_ALL_IDENTIFIERS_SQL', () => {
     expect(sql).toContain("li.service != 'idx'");
   });
 
-  it('does not use a third parameter', () => {
-    expect(sql).not.toContain('$3');
+  it('filters by scope using $3 (NULL means unscoped)', () => {
+    expect(sql).toContain('$3::text IS NULL AND li.scope IS NULL');
+    expect(sql).toContain('li.scope = $3');
+  });
+
+  it('filters by scope_id using $4 (NULL means scope_id IS NULL)', () => {
+    expect(sql).toContain('$4::text IS NULL AND li.scope_id IS NULL');
+    expect(sql).toContain('li.scope_id = $4');
   });
 
   it('orders results newest first', () => {
@@ -90,12 +96,41 @@ describe('toAllIdentifiers', () => {
 });
 
 describe('getAllIdentifiers', () => {
-  it('calls the DB with GET_ALL_IDENTIFIERS_SQL and the two params', async () => {
+  it('passes null for scope and scopeId when not provided (unscoped)', async () => {
     const db = { query: vi.fn(async () => ({ rows: [{ ...row() }] })) };
     const result = await getAllIdentifiers(db, { service: 'App', serviceId: APP_ID });
 
-    expect(db.query).toHaveBeenCalledWith(GET_ALL_IDENTIFIERS_SQL, ['App', APP_ID]);
+    expect(db.query).toHaveBeenCalledWith(GET_ALL_IDENTIFIERS_SQL, ['App', APP_ID, null, null]);
     expect(result).toHaveLength(1);
+  });
+
+  it('passes scope and scopeId as params when provided', async () => {
+    const db = { query: vi.fn(async () => ({ rows: [] })) };
+    await getAllIdentifiers(db, {
+      service: 'App',
+      serviceId: APP_ID,
+      scope: 'driving',
+      scopeId: 'scope-1',
+    });
+
+    expect(db.query).toHaveBeenCalledWith(GET_ALL_IDENTIFIERS_SQL, [
+      'App',
+      APP_ID,
+      'driving',
+      'scope-1',
+    ]);
+  });
+
+  it('passes scope with null scopeId when only scope is provided', async () => {
+    const db = { query: vi.fn(async () => ({ rows: [] })) };
+    await getAllIdentifiers(db, { service: 'App', serviceId: APP_ID, scope: 'driving' });
+
+    expect(db.query).toHaveBeenCalledWith(GET_ALL_IDENTIFIERS_SQL, [
+      'App',
+      APP_ID,
+      'driving',
+      null,
+    ]);
   });
 
   it('returns an empty array when no rows come back', async () => {

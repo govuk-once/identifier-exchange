@@ -356,6 +356,24 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "scopeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         ],
         "responses": {
@@ -391,11 +409,9 @@
                             "type": "string"
                           },
                           "scope": {
-                            "nullable": true,
                             "type": "string"
                           },
                           "scopeId": {
-                            "nullable": true,
                             "type": "string"
                           },
                           "createdAt": {
@@ -409,8 +425,6 @@
                           "serviceId",
                           "linkedService",
                           "linkedServiceId",
-                          "scope",
-                          "scopeId",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -428,7 +442,7 @@
             }
           },
           "400": {
-            "description": "Invalid path parameters",
+            "description": "Invalid path or query parameters",
             "content": {
               "application/json": {
                 "schema": {

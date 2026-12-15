@@ -10,14 +10,28 @@ export const getAllIdentifiersPathParams = z.object({
 
 export type GetAllIdentifiersPathParams = z.infer<typeof getAllIdentifiersPathParams>;
 
+export const getAllIdentifiersQueryParams = z
+  .object({
+    scope: z.string().min(1).optional(),
+    scopeId: z.string().min(1).optional(),
+  })
+  .refine((q) => !(q.scopeId && !q.scope), {
+    message: 'scopeId requires scope',
+    path: ['scopeId'],
+  });
+
+export type GetAllIdentifiersQueryParams = z.infer<typeof getAllIdentifiersQueryParams>;
+
 // 2. Output response schemas
 export const getAllIdentifiersItemResponse = z.object({
   service: z.string(),
   serviceId: z.string(),
   linkedService: z.string(),
   linkedServiceId: z.string(),
-  scope: z.string().nullable(),
-  scopeId: z.string().nullable(),
+  /** Present only when a scope was requested. */
+  scope: z.string().optional(),
+  /** Present only when a scopeId was requested. */
+  scopeId: z.string().optional(),
   createdAt: z.iso.datetime(),
 });
 
@@ -41,13 +55,14 @@ export const getAllIdentifiersRoute = defineRoute({
   },
   request: {
     params: getAllIdentifiersPathParams,
+    query: getAllIdentifiersQueryParams,
   },
   responses: {
     200: {
       description: "All linked identifiers in the caller's idx_id group",
       schema: getAllIdentifiersSuccessResponse,
     },
-    400: { description: 'Invalid path parameters', schema: apiErrorResponse },
+    400: { description: 'Invalid path or query parameters', schema: apiErrorResponse },
     401: { description: 'Missing or invalid authentication credentials', schema: apiErrorResponse },
     403: { description: 'Missing or invalid SigV4 signature', schema: apiErrorResponse },
     404: { description: 'The identifier has no idx_id group', schema: apiErrorResponse },

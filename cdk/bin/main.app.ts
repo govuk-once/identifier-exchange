@@ -9,11 +9,18 @@ import { APP_NAME, cdkEnv, developerId, stackPropsFactory } from './app.const.js
 const environment = enviromentFromProcess();
 process.env['ENVIRONMENT'] ??= environment;
 
+// `dev sam:start ./cdk/bin/main.app.ts` runs this app locally (see the end of
+// this file). Deploys never set SAM_LOCAL.
+const samLocal = process.env['SAM_LOCAL'] === 'true';
+
 const app = new cdk.App();
 ContextHelper.setAll(app, {
   environment,
   appName: APP_NAME,
   developerId,
+  // No consumers locally, so synth doesn't read their SSM parameter; an
+  // explicit `-c consumers=...` still wins.
+  consumers: samLocal ? ((app.node.tryGetContext('consumers') as string) ?? '{}') : undefined,
 });
 
 const stackProps = stackPropsFactory(cdkEnv);
@@ -35,9 +42,8 @@ migrator.addStackDependency(data);
 // Runs as the database roles DataMigratorStack owns.
 exchangeApi.addStackDependency(migrator);
 
-// `dev sam:start ./cdk/bin/main.app.ts` runs this app locally: the aspect points
-// each Lambda at its source and the local services. Deploys never set SAM_LOCAL.
-if (process.env['SAM_LOCAL'] === 'true') {
+// Locally, the aspect points each Lambda at its source and the local services.
+if (samLocal) {
   const { SAMLocalAspect } = await import('@govuk-connect/dev/sam');
   cdk.Aspects.of(app).add(new SAMLocalAspect(app));
 }

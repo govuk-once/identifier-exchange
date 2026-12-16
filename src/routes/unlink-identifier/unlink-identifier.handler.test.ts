@@ -136,8 +136,8 @@ describe('unlinkIdentifier handler', () => {
 
   describe('validation', () => {
     test.each([
-      [{ ...path, serviceId: 'not-a-uuid' }, null, 'serviceId: serviceId must be a valid UUID'],
-      [path, { linkedServiceId: 'nope' }, 'linkedServiceId: linkedServiceId must be a valid UUID'],
+      [{ ...path, serviceId: '' }, null, 'serviceId: serviceId is required'],
+      [path, { linkedServiceId: '' }, 'linkedServiceId: linkedServiceId is required'],
       [
         { ...path, linkedService: 'idx' },
         null,

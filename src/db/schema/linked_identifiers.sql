@@ -7,21 +7,23 @@
 -- which is NULL on the anchor rows themselves.
 --
 -- This file is the reference schema for Aurora DSQL, as the migrations leave
--- it: src/db/migrations/20261126141927_create_linked_identifiers.ts creates it
--- (with domain columns) and 20261130160956_rename_domain_to_service.ts
--- renames those to service. linked-identifiers.schema.test.ts keeps them in
--- step.
+-- it: src/db/migrations/20261208194846_create_initial_schema.ts creates it,
+-- and linked-identifiers.schema.test.ts keeps the two in step.
+--
+-- service_id and linked_service_id are TEXT: services' identifiers need not
+-- be UUIDs. An anchor's linked_service_id is still a minted UUID (the idx_id).
 
 CREATE TABLE IF NOT EXISTS linked_identifiers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     service TEXT NOT NULL,
-    service_id UUID NOT NULL,
+    service_id TEXT NOT NULL,
     linked_service TEXT NOT NULL,
-    linked_service_id UUID NOT NULL,
+    linked_service_id TEXT NOT NULL,
     scope TEXT,
     scope_id TEXT,
     idx_id UUID,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ttl TIMESTAMPTZ
 );
 
 -- At most one idx anchor per (service, service_id); non-anchor rows are not

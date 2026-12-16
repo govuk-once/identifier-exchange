@@ -47,13 +47,15 @@ const ANCHORING = ANCHORING_SERVICES.map(sqlLiteral).join(', ');
  * finds the committed row and returns it with created = false.
  *
  * Parameters are cast because each is used in more than one place, where
- * Postgres could otherwise deduce different types.
+ * Postgres could otherwise deduce different types. Service ids are TEXT; an
+ * anchor's linked_service_id holds the idx_id, so it is cast back to uuid for
+ * the link's idx_id.
  */
 export const LINK_IDENTIFIER_SQL = `
 WITH
 inserted_anchor AS (
     INSERT INTO linked_identifiers (id, service, service_id, linked_service, linked_service_id, idx_id)
-    SELECT gen_random_uuid(), $1::text, $2::uuid, ${IDX}, $7::uuid, NULL
+    SELECT gen_random_uuid(), $1::text, $2::text, ${IDX}, $7::text, NULL
     WHERE $1::text IN (${ANCHORING})
     ON CONFLICT (service, service_id) WHERE linked_service = ${IDX} DO NOTHING
     RETURNING linked_service_id AS idx_val
@@ -64,7 +66,7 @@ resolved_anchor AS (
     SELECT linked_service_id AS idx_val
     FROM linked_identifiers
     WHERE service = $1::text
-      AND service_id = $2::uuid
+      AND service_id = $2::text
       AND linked_service = ${IDX}
       AND NOT EXISTS (SELECT 1 FROM inserted_anchor)
     LIMIT 1
@@ -74,7 +76,7 @@ inserted_link AS (
         id, service, service_id, linked_service, linked_service_id, scope, scope_id, idx_id
     )
     SELECT
-        gen_random_uuid(), $1::text, $2::uuid, $3::text, $4::uuid, $5::text, $6::text, ra.idx_val
+        gen_random_uuid(), $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, ra.idx_val::uuid
     FROM (SELECT 1) AS dummy
     LEFT JOIN resolved_anchor ra ON TRUE
     ON CONFLICT (
@@ -88,9 +90,9 @@ UNION ALL
 SELECT ${COLUMNS}, FALSE AS created
 FROM linked_identifiers
 WHERE service = $1::text
-  AND service_id = $2::uuid
+  AND service_id = $2::text
   AND linked_service = $3::text
-  AND linked_service_id = $4::uuid
+  AND linked_service_id = $4::text
   AND COALESCE(scope, '') = COALESCE($5::text, '')
   AND COALESCE(scope_id, '') = COALESCE($6::text, '')
   AND NOT EXISTS (SELECT 1 FROM inserted_link)

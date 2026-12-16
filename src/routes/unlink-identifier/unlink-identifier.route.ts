@@ -15,7 +15,7 @@ const notIdx = (field: string) =>
 // 1. Input validation schemas
 export const unlinkIdentifierPathParams = z.object({
   service: notIdx('service'),
-  serviceId: z.uuid({ message: 'serviceId must be a valid UUID' }),
+  serviceId: z.string().min(1, { message: 'serviceId is required' }),
   linkedService: notIdx('linkedService'),
 });
 
@@ -27,7 +27,7 @@ export const unlinkIdentifierPathParams = z.object({
  */
 export const unlinkIdentifierQueryParams = z
   .object({
-    linkedServiceId: z.uuid({ message: 'linkedServiceId must be a valid UUID' }).optional(),
+    linkedServiceId: z.string().min(1, { message: 'linkedServiceId is required' }).optional(),
     scope: z.string().min(1).optional(),
     scopeId: z.string().min(1).optional(),
   })

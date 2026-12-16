@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { MigrationRunner } from './runner.js';
-import { FakeDb } from './testing.js';
+import { FakeDb } from './migrator-testing.js';
 import type { Migration, MigrationRequest } from './types.js';
 
 const migration = (name: string, opts: { failUp?: () => boolean } = {}): Migration => ({

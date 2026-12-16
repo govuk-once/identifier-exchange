@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { FakeDb } from '../migrator/testing.js';
+import { FakeDb, MIGRATOR_ENV } from '../migrator/migrator-testing.js';
 import { migrations } from './index.js';
 
 const FILE_NAME = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_[a-z0-9]+(?:_[a-z0-9]+)*\.ts$/;
@@ -8,13 +8,6 @@ const FILE_NAME = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_[a-z0-9]+(?:_[a-z
 const migrationFiles = readdirSync(import.meta.dirname).filter(
   (file) => file.endsWith('.ts') && file !== 'index.ts' && !file.endsWith('.test.ts'),
 );
-
-// What DataMigratorStack sets on the migrator Lambda.
-const MIGRATOR_ENV = {
-  READ_WRITE_ROLE_ARN: 'arn:aws:iam::123456789012:role/dev-identifier-exchange-dsql-readwrite',
-  READ_ONLY_ROLE_ARN: 'arn:aws:iam::123456789012:role/dev-identifier-exchange-dsql-readonly',
-  DELETE_ROLE_ARN: 'arn:aws:iam::123456789012:role/dev-identifier-exchange-dsql-delete',
-};
 
 /**
  * DSQL rejects identity columns and sequences without CACHE 1 or >= 65536.

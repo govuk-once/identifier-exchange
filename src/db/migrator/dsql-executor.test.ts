@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { sql, type SQL } from 'drizzle-orm';
 import { dsqlExecutor } from './dsql-executor.js';
-import { render } from './testing.js';
+import { render } from './migrator-testing.js';
 
 const fakeDrizzle = (respond: (text: string) => unknown[]) => {
   const seen: string[] = [];

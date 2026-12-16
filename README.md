@@ -72,6 +72,81 @@ It runs `cdk init`, then lays this package's `bin/app.ts`,
 and hand-maintaining that list would rot on every upgrade.
 |
 
+## API consumers
+
+The Exchange API is private and accepts only SigV4-signed requests. Each
+principal (IAM role or user) of an external consumer gets its own role to assume
+in our account, allowed only the endpoints it is granted, and its own secret with
+the connection details. The consumer calls the API through its own `execute-api`
+VPC endpoint.
+
+### Adding a consumer or principal
+
+1. Add it to the `CONSUMERS` variable of each GitHub environment:
+
+   ```json
+   {
+     "flex": {
+       "accountId": "123456789012",
+       "externalId": "example-external-id",
+       "vpcEndpointId": "vpce-0123456789abcdef0",
+       "principals": {
+         "gateway": {
+           "arn": "arn:aws:iam::123456789012:role/example-gateway",
+           "endpoints": ["exchangeIdentifier", "linkIdentifier"]
+         },
+         "deletion": {
+           "arn": "arn:aws:iam::123456789012:role/example-deletion",
+           "endpoints": ["unlinkIdentifier"]
+         }
+       }
+     }
+   }
+   ```
+
+   `endpoints` are route `operationId`s. `vpcEndpointId` is the consumer's
+   `execute-api` interface endpoint, with private DNS enabled. The principals must
+   already exist in the consumer's account, or the deployment fails.
+
+2. Run the Release workflow. Changing the variable deploys nothing by itself.
+3. Share the principal's `ConfigSecretArn` and `RoleArn` stack outputs, and
+   `ConsumerConfigKeyArn`, with the consumer.
+
+Anyone who can edit the variable can grant access to the API, without a review.
+
+### How it gets deployed
+
+The `sync-consumers` job in `release.yml` runs `pnpm cdk:predeploy`, which validates
+`CONSUMERS` and writes it to the SSM parameter `/<environment>-identifier-exchange/consumers`.
+`cdk deploy` then reads the parameter while synthesizing, because the consumers
+decide which resources exist.
+
+| `CONSUMERS` | Effect                                                       |
+| ----------- | ------------------------------------------------------------ |
+| Valid       | Replaces the parameter; anything no longer in it is removed  |
+| Invalid     | The release fails and the parameter is unchanged             |
+| Unset       | The parameter is unchanged; the release fails if none exists |
+| `{}`        | Removes every consumer                                       |
+
+A new environment needs its own `sync-consumers` job. An isolated (`DEVELOPER_ID`)
+deployment has no consumers unless `CONSUMERS` is set when it is synthesized. To
+synthesize a shared environment without AWS, run `CONSUMERS='{}' pnpm synth:main`.
+
+### Calling the API
+
+The principal needs, in its own account, permission for
+`secretsmanager:GetSecretValue` on the secret, `kms:Decrypt` on our key, and
+`sts:AssumeRole` on the role. Then:
+
+1. Read the secret, by its full ARN. It contains `region`, `apiAccountId`,
+   `apiUrl`, `consumerRoleArn` and `externalId`.
+2. Assume `consumerRoleArn` with `externalId`.
+3. Sign each request with SigV4 for service `execute-api` in `region`, using the
+   assumed role's credentials.
+
+`apiUrl` ends with the stage (`.../v1/`), so append paths to it without a leading
+slash. `new URL('/link', apiUrl)` would drop the stage.
+
 ## Git hooks
 
 `.githooks/` is committed and hands off to

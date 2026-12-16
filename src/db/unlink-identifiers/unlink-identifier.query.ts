@@ -23,10 +23,10 @@ export interface UnlinkIdentifierResult {
 export const DELETE_LINKS_SQL = `
 DELETE FROM linked_identifiers
 WHERE service = $1::text
-  AND service_id = $2::uuid
+  AND service_id = $2::text
   AND linked_service = $3::text
   AND linked_service <> '${IDX_SERVICE}'
-  AND ($4::uuid IS NULL OR linked_service_id = $4::uuid)
+  AND ($4::text IS NULL OR linked_service_id = $4::text)
   AND ($5::text IS NULL OR scope = $5::text)
   AND ($6::text IS NULL OR scope_id = $6::text)
 RETURNING id`;

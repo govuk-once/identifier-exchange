@@ -15,9 +15,9 @@ const notIdx = (field: string) =>
 // 1. Input validation schemas
 export const linkIdentifierRequestBody = z.object({
   service: notIdx('service'),
-  serviceId: z.uuid({ message: 'serviceId must be a valid UUID' }),
+  serviceId: z.string().min(1, { message: 'serviceId is required' }),
   linkedService: notIdx('linkedService'),
-  linkedServiceId: z.uuid({ message: 'linkedServiceId must be a valid UUID' }),
+  linkedServiceId: z.string().min(1, { message: 'linkedServiceId is required' }),
   scope: z.string().min(1).optional(),
   scopeId: z.string().min(1).optional(),
   /**
@@ -35,9 +35,9 @@ export type LinkIdentifierRequest = z.infer<typeof linkIdentifierRequestBody>;
 export const linkedIdentifierResponse = z.object({
   id: z.uuid(),
   service: z.string(),
-  serviceId: z.uuid(),
+  serviceId: z.string(),
   linkedService: z.string(),
-  linkedServiceId: z.uuid(),
+  linkedServiceId: z.string(),
   scope: z.string().nullable(),
   scopeId: z.string().nullable(),
   idxId: z.uuid().nullable(),

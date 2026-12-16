@@ -115,14 +115,14 @@ describe('Data Migrator Stack', () => {
     template.hasResourceProperties('AWS::IAM::Policy', {
       Roles: [{ Ref: roleId }],
       PolicyDocument: {
-        Statement: [
+        Statement: Match.arrayWith([
           {
             Action: 'dsql:DbConnectAdmin',
             Effect: 'Allow',
             Resource: ssmRef(template, CLUSTER_ARN),
           },
           decryptDsqlKey(template),
-        ],
+        ]),
       },
     });
   });

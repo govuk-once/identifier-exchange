@@ -55,8 +55,11 @@ export class FakeLinkStore {
 
   /** Short names of the statements run, e.g. ['BEGIN', 'DELETE_LINKS', ...]. */
   statementNames(): string[] {
-    return this.statements.map(({ sql }) => NAMES.get(sql) ?? sql);
+    return this.statements.map(({ sql }) => this.names.get(sql) ?? NAMES.get(sql) ?? sql);
   }
+
+  /** Short names for statements a subclass adds. */
+  protected readonly names = new Map<string, string>();
 
   private async query(rawSql: string, params: unknown[]): Promise<{ rows: QueryResultRow[] }> {
     const sql = rawSql.trim();
@@ -68,7 +71,8 @@ export class FakeLinkStore {
     return { rows: this.run(sql, params) as unknown as QueryResultRow[] };
   }
 
-  private run(sql: string, params: unknown[]): unknown[] {
+  /** Subclasses handle their own statements, then fall back to this. */
+  protected run(sql: string, params: unknown[]): unknown[] {
     switch (sql) {
       case 'BEGIN':
         this.snapshot = { links: [...this.links], attributes: [...this.attributes] };

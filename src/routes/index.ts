@@ -1,6 +1,7 @@
 import type { RouteDefinition } from './define-route.js';
 import { exchangeIdentifierRoute } from './exchange-identifier/exchange-identifier.route.js';
 import { linkIdentifierRoute } from './link-identifier/link-identifier.route.js';
+import { purgeIdentifiersRoute } from './purge-identifiers/purge-identifiers.route.js';
 import { unlinkIdentifierRoute } from './unlink-identifier/unlink-identifier.route.js';
 
 /**
@@ -18,4 +19,5 @@ export const routes: readonly RouteDefinition[] = [
   linkIdentifierRoute,
   exchangeIdentifierRoute,
   unlinkIdentifierRoute,
+  purgeIdentifiersRoute,
 ];

@@ -24,9 +24,15 @@ describe('LINK_IDENTIFIER_SQL', () => {
 
     const linkColumns =
       "service, service_id, linked_service, linked_service_id, COALESCE(scope, ''), COALESCE(scope_id, '')";
-    expect(sql).toContain(`ON CONFLICT (${linkColumns}) DO NOTHING`);
+    expect(sql).toContain(`ON CONFLICT (${linkColumns}) DO UPDATE`);
     expect(indexes).toContain(
       `idx_linked_identifiers_unique_link ON linked_identifiers (${linkColumns})`,
+    );
+  });
+
+  test('updates an existing link only when it has expired or is given a different ttl', () => {
+    expect(squash(LINK_IDENTIFIER_SQL)).toContain(
+      'WHERE linked_identifiers.ttl <= now() OR (EXCLUDED.ttl IS NOT NULL AND linked_identifiers.ttl IS DISTINCT FROM EXCLUDED.ttl) RETURNING',
     );
   });
 });
@@ -45,6 +51,7 @@ describe('linkIdentifier', () => {
           scope_id: null,
           idx_id: null,
           created_at: '2026-11-27T12:00:00Z',
+          ttl: null,
           created: false,
         },
       ],

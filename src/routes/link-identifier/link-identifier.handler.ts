@@ -11,7 +11,8 @@ import { linkIdentifierRequestBody } from './link-identifier.route.js';
 
 // PUT /link: links a service identifier to another service's identifier,
 // minting an idx anchor for anchoring services, and saves any attributes
-// encrypted. Idempotent: 201 when the link is new, 200 when it existed.
+// encrypted. Idempotent: 201 when the link is new (or had expired and was
+// renewed), 200 when it existed.
 
 const { CLUSTER_ENDPOINT, DATA_ENCRYPTION_KEY_ARN } = requireEnvVars(
   'CLUSTER_ENDPOINT',

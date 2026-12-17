@@ -22,6 +22,7 @@ const row = (overrides: Partial<GetLinkedIdentifierRowDSQL> = {}): GetLinkedIden
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
+  ttl: null,
   attribute_id: null,
   attribute_name: null,
   attribute_value: null,

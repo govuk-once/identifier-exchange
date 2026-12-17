@@ -23,7 +23,9 @@
     "destroy:decoupled": "npm run cdk:decoupled -- destroy --all --force",
     "test": "vitest .",
     "migration:create": "node src/db/migrator/create-migration.ts",
-    "export:openapi": "tsx scripts/export-openapi.ts"
+    "export:openapi": "tsx scripts/export-openapi.ts",
+    "sam:watch": "dev sam:start ./cdk/bin/main.app.ts",
+    "sam:build": "dev sam:start ./cdk/bin/main.app.ts --built"
   },
   "dependencies": {
     "@aws-lambda-powertools/logger": "^2.36.0",

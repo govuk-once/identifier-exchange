@@ -21,6 +21,14 @@ export const linkIdentifierRequestBody = z.object({
   scope: z.string().min(1).optional(),
   scopeId: z.string().min(1).optional(),
   /**
+   * When the link expires (UTC); it is not returned after that. Omitted: a new
+   * link never expires, and an existing one keeps the expiry it has.
+   */
+  ttl: z.iso
+    .datetime({ abort: true })
+    .refine((value) => Date.parse(value) > Date.now(), { message: 'ttl must be in the future' })
+    .optional(),
+  /**
    * Saved encrypted in identifier_attributes, one row per key. Strings are
    * stored as they are; objects as JSON.
    */
@@ -42,6 +50,8 @@ export const linkedIdentifierResponse = z.object({
   scopeId: z.string().nullable(),
   idxId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
+  /** When the link expires; null means never. */
+  ttl: z.iso.datetime().nullable(),
 });
 
 // 3. Route
@@ -58,8 +68,14 @@ export const linkIdentifierRoute = defineRoute({
     body: linkIdentifierRequestBody,
   },
   responses: {
-    200: { description: 'The link already existed', schema: linkedIdentifierResponse },
-    201: { description: 'The link was created', schema: linkedIdentifierResponse },
+    200: {
+      description: 'The link already existed and had not expired',
+      schema: linkedIdentifierResponse,
+    },
+    201: {
+      description: 'The link was created, or had expired and was renewed',
+      schema: linkedIdentifierResponse,
+    },
     400: { description: 'Invalid request body', schema: apiErrorResponse },
     401: { description: 'Missing or invalid authentication token', schema: apiErrorResponse },
     403: { description: 'Missing or invalid SigV4 signature', schema: apiErrorResponse },

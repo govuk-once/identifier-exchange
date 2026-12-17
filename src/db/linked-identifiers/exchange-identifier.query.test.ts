@@ -27,6 +27,7 @@ export const row = (
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
+  ttl: null,
   exchanged_id: DVLA_ID,
   exchanged_service: 'DVLA',
   attribute_id: null,
@@ -68,6 +69,12 @@ describe('EXCHANGE_IDENTIFIER_SQL', () => {
     const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
     expect(sql).toContain('AND li.scope IS NULL AND li.scope_id IS NULL');
   });
+
+  test('neither returns an expired link nor follows one to the group', () => {
+    const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
+    expect(sql).toContain('AND (li.ttl IS NULL OR li.ttl > now()) ORDER BY');
+    expect(sql).toContain('linked_service_id = $2) ) AND (ttl IS NULL OR ttl > now()) UNION');
+  });
 });
 
 describe('toExchangedIdentifiers', () => {
@@ -83,6 +90,7 @@ describe('toExchangedIdentifiers', () => {
         scopeId: null,
         idxId: IDX_ID,
         createdAt: '2026-11-26T12:00:00.000Z',
+        ttl: null,
         exchangedId: DVLA_ID,
         exchangedService: 'DVLA',
         attributes: [],

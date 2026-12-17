@@ -58,6 +58,7 @@ describe('service ids', () => {
       scopeId: null,
       idxId: ROW_ID,
       createdAt: '2026-12-03T17:12:49.000Z',
+      ttl: null,
     };
 
     expect(linkedIdentifierResponse.safeParse(link).success).toBe(true);

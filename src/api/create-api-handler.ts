@@ -1,14 +1,14 @@
-import { Logger } from '@aws-lambda-powertools/logger';
-import { Tracer } from '@aws-lambda-powertools/tracer';
 import type { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda';
 import { z } from 'zod';
-import {
-  type DsqlClients,
-  type RunInTransactionFn,
-  runInTransaction,
-  withRetry,
-} from '../db/dsql-clients.js';
+import { type DsqlClients } from '../db/dsql-clients.js';
 import { errorResponse } from './errors.js';
+import {
+  type BaseHandlerContext,
+  type BaseHandlerOptions,
+  type WithRetryFn,
+  createHandlerDeps,
+  buildHandlerContext,
+} from './handler-context.js';
 import { HttpError, mapErrorToHttpResponse } from './http-errors.js';
 import { sanitiseResponse } from './sanitise.js';
 
@@ -22,16 +22,10 @@ import { sanitiseResponse } from './sanitise.js';
 //   6. maps a thrown HttpError to its response, and anything else to a 500;
 //   7. closes the subsegment.
 
-export type WithRetryFn = typeof withRetry;
+// Re-exported for consumers that import it from here.
+export type { WithRetryFn };
 
-export interface HandlerContext<TClients = DsqlClients> {
-  logger: Logger;
-  tracer: Tracer;
-  /** The pools passed as `dsqlClients`; empty when none were. */
-  dsql: TClients;
-  withRetry: WithRetryFn;
-  runInTransaction: RunInTransactionFn;
-  lambdaContext: Context;
+export interface HandlerContext<TClients = DsqlClients> extends BaseHandlerContext<TClients> {
   /** API Gateway's request ID, also added to error responses. */
   requestId: string;
 }
@@ -48,9 +42,10 @@ export type ParsedEvent = Omit<APIGatewayProxyEvent, 'body'> & { body: unknown }
 
 export type ValidatedEvent<TSchema> = TSchema extends z.ZodType ? z.output<TSchema> : ParsedEvent;
 
-export interface ApiHandlerOptions<TSchema extends z.ZodType | undefined, TClients> {
-  /** Defaults to POWERTOOLS_SERVICE_NAME, which ExchangeApiStack sets. */
-  serviceName?: string;
+export interface ApiHandlerOptions<
+  TSchema extends z.ZodType | undefined,
+  TClients,
+> extends BaseHandlerOptions<TClients> {
   /**
    * Parses the whole event (after JSON body parsing). Use z.looseObject so
    * fields the schema does not name are kept, and nullAsEmpty() for
@@ -59,8 +54,6 @@ export interface ApiHandlerOptions<TSchema extends z.ZodType | undefined, TClien
    * `pathParameters.id` is reported as `id`.
    */
   zodRequestValidator?: TSchema;
-  /** From createDsqlClients, at module scope so pools outlive invocations. */
-  dsqlClients?: TClients;
   /**
    * Adds the response body to the X-Ray subsegment as metadata. Off by
    * default: bodies hold identifiers that should not be copied into traces.
@@ -68,9 +61,6 @@ export interface ApiHandlerOptions<TSchema extends z.ZodType | undefined, TClien
   captureResponse?: boolean;
   /** Runs the body through sanitiseResponse. On by default. */
   sanitise?: boolean;
-  /** For tests. */
-  logger?: Logger;
-  tracer?: Tracer;
 }
 
 /** API Gateway sends `null` for absent path / query parameters and headers. */
@@ -115,11 +105,7 @@ export const createApiHandler = <
   ) => Promise<HandlerResponse>,
   options: ApiHandlerOptions<TSchema, TClients> = {},
 ) => {
-  const serviceName =
-    options.serviceName ?? process.env['POWERTOOLS_SERVICE_NAME'] ?? 'exchange-api';
-  const logger = options.logger ?? new Logger({ serviceName });
-  const tracer = options.tracer ?? new Tracer({ serviceName });
-  const dsql = (options.dsqlClients ?? {}) as TClients;
+  const { serviceName, logger, tracer, dsql } = createHandlerDeps(options);
 
   return async (
     rawEvent: APIGatewayProxyEvent,
@@ -166,12 +152,7 @@ export const createApiHandler = <
       }
 
       const result = await fn(validated as ValidatedEvent<TSchema>, {
-        logger,
-        tracer,
-        dsql,
-        withRetry,
-        runInTransaction,
-        lambdaContext,
+        ...buildHandlerContext({ logger, tracer, dsql }, lambdaContext),
         requestId,
       });
 

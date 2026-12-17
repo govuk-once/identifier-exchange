@@ -14,16 +14,18 @@ export interface LinkIdentifierInput {
   linkedServiceId: string;
   scope?: string | undefined;
   scopeId?: string | undefined;
+  /** When the link expires, ISO 8601. Omitted: a new link never expires; a live one is unchanged. */
+  ttl?: string | undefined;
 }
 
 export interface LinkIdentifierResult {
   link: LinkedIdentifier;
-  /** False when the link already existed (nothing was inserted for it). */
+  /** True for a new or renewed (previously expired) link; false when a live one already existed. */
   created: boolean;
 }
 
 const COLUMNS =
-  'id, service, service_id, linked_service, linked_service_id, scope, scope_id, idx_id, created_at';
+  'id, service, service_id, linked_service, linked_service_id, scope, scope_id, idx_id, created_at, ttl';
 
 // Compile-time constants, so safe to inline as SQL literals.
 const sqlLiteral = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -37,9 +39,18 @@ const ANCHORING = ANCHORING_SERVICES.map(sqlLiteral).join(', ');
  *    with the minted idx_id ($7), unless one already exists;
  * 2. resolves the idx_id from the new anchor or the existing one (NULL for a
  *    non-anchoring service with no anchor);
- * 3. inserts the link with that idx_id, unless the same link exists;
- * 4. returns the new link with created = true, or the existing one with
- *    created = false.
+ * 3. inserts the link with that idx_id and the given ttl ($8, NULL for never
+ *    expires), unless the same link exists. If that link:
+ *    - has expired (ttl passed), it is renewed in place, as the unique index
+ *      leaves no room for a second row: its ttl, idx_id and created_at are set
+ *      as for a new link. Its id, and so any saved attributes, are kept
+ *      (readwrite_role cannot DELETE them);
+ *    - is live, only its ttl is updated, and only when a different one is
+ *      given: omitting ttl never removes an expiry;
+ * 4. returns the new or renewed link with created = true, or the existing
+ *    live one with created = false. An expired link is never returned. A row
+ *    was created or renewed here exactly when its created_at is now(), the
+ *    transaction's start time.
  *
  * Every CTE sees the same snapshot, which is why steps 2 and 4 union the
  * RETURNING rows with a lookup rather than re-reading the table. Concurrent
@@ -73,18 +84,30 @@ resolved_anchor AS (
 ),
 inserted_link AS (
     INSERT INTO linked_identifiers (
-        id, service, service_id, linked_service, linked_service_id, scope, scope_id, idx_id
+        id, service, service_id, linked_service, linked_service_id, scope, scope_id, idx_id, ttl
     )
     SELECT
-        gen_random_uuid(), $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, ra.idx_val::uuid
+        gen_random_uuid(), $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, ra.idx_val::uuid, $8::timestamptz
     FROM (SELECT 1) AS dummy
     LEFT JOIN resolved_anchor ra ON TRUE
     ON CONFLICT (
         service, service_id, linked_service, linked_service_id, COALESCE(scope, ''), COALESCE(scope_id, '')
-    ) DO NOTHING
-    RETURNING ${COLUMNS}
+    ) DO UPDATE
+    SET
+        ttl = EXCLUDED.ttl,
+        idx_id = CASE
+            WHEN linked_identifiers.ttl <= now() THEN EXCLUDED.idx_id
+            ELSE linked_identifiers.idx_id
+        END,
+        created_at = CASE
+            WHEN linked_identifiers.ttl <= now() THEN now()
+            ELSE linked_identifiers.created_at
+        END
+    WHERE linked_identifiers.ttl <= now()
+       OR (EXCLUDED.ttl IS NOT NULL AND linked_identifiers.ttl IS DISTINCT FROM EXCLUDED.ttl)
+    RETURNING ${COLUMNS}, created_at = now() AS created
 )
-SELECT ${COLUMNS}, TRUE AS created
+SELECT ${COLUMNS}, created
 FROM inserted_link
 UNION ALL
 SELECT ${COLUMNS}, FALSE AS created
@@ -117,6 +140,7 @@ export const linkIdentifier = async (
     input.scope ?? null,
     input.scopeId ?? null,
     mintedIdxId,
+    input.ttl ?? null,
   ]);
   const row = rows[0] as unknown as (LinkedIdentifierDSQL & { created: boolean }) | undefined;
   if (!row) {

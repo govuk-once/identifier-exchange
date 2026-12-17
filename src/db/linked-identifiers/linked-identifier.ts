@@ -1,3 +1,5 @@
+import { toIsoString } from '../to-iso-string.js';
+
 /** linked_service of idx anchor rows, whose linked_service_id is the idx_id. */
 export const IDX_SERVICE = 'idx';
 
@@ -22,6 +24,8 @@ export interface LinkedIdentifierDSQL {
   /** NULL on idx anchor rows (linked_service = 'idx'). */
   idx_id: string | null;
   created_at: Date | string;
+  /** When the link expires; NULL means never. */
+  ttl: Date | string | null;
 }
 
 /** A linked_identifiers row as handlers and domain logic see it (camelCase). */
@@ -37,22 +41,9 @@ export interface LinkedIdentifier {
   idxId: string | null;
   /** ISO 8601, UTC. */
   createdAt: string;
+  /** When the link expires, ISO 8601, UTC; null means never. */
+  ttl: string | null;
 }
-
-/**
- * pg parses TIMESTAMPTZ into a Date by default, but a row can arrive with
- * the raw string (a custom type parser, JSON from a queue). Either way the
- * DTO carries one ISO 8601 UTC format.
- */
-const toIsoString = (value: Date | string): string => {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw new RangeError(
-      `linked_identifiers.created_at is not a valid timestamp: "${String(value)}"`,
-    );
-  }
-  return date.toISOString();
-};
 
 /** Maps a database row to the camelCase DTO, keeping nulls as null. */
 export const toLinkedIdentifier = (row: LinkedIdentifierDSQL): LinkedIdentifier => ({
@@ -64,5 +55,6 @@ export const toLinkedIdentifier = (row: LinkedIdentifierDSQL): LinkedIdentifier 
   scope: row.scope,
   scopeId: row.scope_id,
   idxId: row.idx_id,
-  createdAt: toIsoString(row.created_at),
+  createdAt: toIsoString(row.created_at, 'linked_identifiers.created_at'),
+  ttl: row.ttl === null ? null : toIsoString(row.ttl, 'linked_identifiers.ttl'),
 });

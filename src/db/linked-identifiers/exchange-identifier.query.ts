@@ -27,6 +27,7 @@ WITH caller_group AS (
     SELECT idx_id
     FROM linked_identifiers
     WHERE idx_id IS NOT NULL
+      AND (ttl IS NULL OR ttl > now())
       AND (
           (service = $1 AND service_id = $2)
           OR (linked_service = $1 AND linked_service_id = $2)
@@ -37,6 +38,7 @@ WITH caller_group AS (
     WHERE service = $1
       AND service_id = $2
       AND linked_service = 'idx'
+      AND (ttl IS NULL OR ttl > now())
 )
 SELECT
     li.id,
@@ -62,6 +64,7 @@ FROM linked_identifiers li
 INNER JOIN caller_group cg ON li.idx_id = cg.idx_id
 LEFT JOIN identifier_attributes ia ON ia.linked_identifier_id = li.id
 WHERE (li.linked_service = $3 OR li.service = $3)
+  AND (li.ttl IS NULL OR li.ttl > now())
 ORDER BY li.created_at DESC, ia.name ASC`;
 
 /** A row of EXCHANGE_IDENTIFIER_SQL as the pg driver returns it. */

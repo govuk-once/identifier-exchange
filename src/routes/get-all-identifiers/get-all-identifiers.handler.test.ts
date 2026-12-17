@@ -69,6 +69,7 @@ const linkRow = (overrides: Record<string, unknown> = {}) => ({
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
+  ttl: null,
   ...overrides,
 });
 

@@ -79,6 +79,7 @@ describe('toLinkedIdentifiersWithAttributes', () => {
         scopeId: null,
         idxId: IDX_ID,
         createdAt: '2026-11-26T12:00:00.000Z',
+        ttl: null,
         attributes: [],
       },
     ]);

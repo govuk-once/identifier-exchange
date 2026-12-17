@@ -73,7 +73,8 @@ describe('EXCHANGE_IDENTIFIER_SQL', () => {
   test('neither returns an expired link nor follows one to the group', () => {
     const sql = EXCHANGE_IDENTIFIER_SQL.replace(/\s+/g, ' ');
     expect(sql).toContain('AND (li.ttl IS NULL OR li.ttl > now()) ORDER BY');
-    expect(sql).toContain('linked_service_id = $2) ) AND (ttl IS NULL OR ttl > now()) UNION');
+    expect(sql).toContain('idx_id IS NOT NULL AND (ttl IS NULL OR ttl > now()) AND (');
+    expect(sql).toContain("AND linked_service = 'idx' ) SELECT");
   });
 });
 

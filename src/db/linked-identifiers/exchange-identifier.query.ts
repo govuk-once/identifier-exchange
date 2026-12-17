@@ -40,14 +40,12 @@ WITH caller_group AS (
           (service = $1 AND service_id = $2)
           OR (linked_service = $1 AND linked_service_id = $2)
       )
-      AND (ttl IS NULL OR ttl > now())
     UNION
     SELECT linked_service_id::uuid AS idx_id
     FROM linked_identifiers
     WHERE service = $1
       AND service_id = $2
       AND linked_service = 'idx'
-      AND (ttl IS NULL OR ttl > now())
 )
 SELECT
     li.id,

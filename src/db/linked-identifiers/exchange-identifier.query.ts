@@ -17,6 +17,12 @@ import {
  * columns. Scoped links (e.g. per device) are left out: they are for a scoped
  * exchange, not yet built.
  *
+ * Expired links are treated as gone: they are neither returned nor followed
+ * to find the caller's group, as that could reach another identifier's live
+ * links through a link that no longer holds. A NULL ttl never expires. now()
+ * is the transaction's start time. Anchor rows are permanent, so their ttl is
+ * not checked.
+ *
  * $1 = caller service, $2 = caller service_id, $3 = target service.
  *
  * caller_group finds the idx_id either from a link row the caller is on (Case
@@ -33,6 +39,7 @@ WITH caller_group AS (
           (service = $1 AND service_id = $2)
           OR (linked_service = $1 AND linked_service_id = $2)
       )
+      AND (ttl IS NULL OR ttl > now())
     UNION
     SELECT linked_service_id::uuid AS idx_id
     FROM linked_identifiers
@@ -50,6 +57,7 @@ SELECT
     li.scope_id,
     li.idx_id,
     li.created_at,
+    li.ttl,
     CASE
         WHEN li.linked_service = $3 THEN li.linked_service_id
         WHEN li.service = $3 THEN li.service_id
@@ -66,6 +74,7 @@ LEFT JOIN identifier_attributes ia ON ia.linked_identifier_id = li.id
 WHERE (li.linked_service = $3 OR li.service = $3)
   AND li.scope IS NULL
   AND li.scope_id IS NULL
+  AND (li.ttl IS NULL OR li.ttl > now())
 ORDER BY li.created_at DESC, ia.name ASC`;
 
 /** A row of EXCHANGE_IDENTIFIER_SQL as the pg driver returns it. */

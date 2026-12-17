@@ -91,6 +91,7 @@ const linkRow = (created: boolean, overrides: Record<string, unknown> = {}) => (
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-27T12:00:00Z'),
+  ttl: null,
   created,
   ...overrides,
 });
@@ -157,6 +158,7 @@ describe('linkIdentifier handler', () => {
       scopeId: null,
       idxId: IDX_ID,
       createdAt: '2026-11-27T12:00:00.000Z',
+      ttl: null,
     });
     expect(verbs()).toEqual(['BEGIN', 'WITH', 'COMMIT']);
     expect(mocks.release).toHaveBeenCalledOnce();
@@ -176,8 +178,32 @@ describe('linkIdentifier handler', () => {
       'device',
       'device-1',
       expect.stringMatching(UUID),
+      null,
     ]);
     expect(query?.sql).not.toContain(SERVICE_ID);
+  });
+
+  test('saves the ttl when one is sent, and returns it', async () => {
+    const ttl = '2999-01-31T00:00:00.000Z';
+    mocks.state.linkResults = [[linkRow(true, { ttl: new Date(ttl) })]];
+
+    const result = await handler(event({ ...request, ttl }), lambdaContext);
+
+    expect(result.statusCode).toBe(201);
+    expect(linkedIdentifierResponse.parse(parse(result)).ttl).toBe(ttl);
+    expect(linkQueries()[0]?.params?.[7]).toBe(ttl);
+  });
+
+  test.each([
+    ['in the past', '2020-01-01T00:00:00Z', 'ttl: ttl must be in the future'],
+    ['not a date-time', 'tomorrow', expect.stringMatching(/^ttl: Invalid/)],
+    ['a number of seconds', 3600, expect.stringMatching(/^ttl: Invalid/)],
+  ])('rejects a ttl that is %s without touching the database', async (_, ttl, detail) => {
+    const result = await handler(event({ ...request, ttl }), lambdaContext);
+
+    expect(result.statusCode).toBe(400);
+    expect(parse(result)).toMatchObject({ details: [detail] });
+    expect(mocks.pool.connect).not.toHaveBeenCalled();
   });
 
   test('sends a null scope and scope_id when they are omitted', async () => {

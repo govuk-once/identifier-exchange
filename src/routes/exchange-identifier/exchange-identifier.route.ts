@@ -61,7 +61,7 @@ export const exchangeIdentifierRoute = defineRoute({
     401: { description: 'Missing or invalid authentication credentials', schema: apiErrorResponse },
     403: { description: 'Missing or invalid SigV4 signature', schema: apiErrorResponse },
     404: {
-      description: 'The identifier has no idx_id group, or no link to linkedService',
+      description: 'The identifier has no idx_id group, or no unexpired link to linkedService',
       schema: apiErrorResponse,
     },
     409: {

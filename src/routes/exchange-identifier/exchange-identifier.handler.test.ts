@@ -106,6 +106,7 @@ const linkRow = (target: 'App' | 'DVLA', attribute?: Record<string, unknown>) =>
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
+  ttl: null,
   exchanged_id: target === 'DVLA' ? DVLA_ID : APP_ID,
   exchanged_service: target,
   attribute_id: null,

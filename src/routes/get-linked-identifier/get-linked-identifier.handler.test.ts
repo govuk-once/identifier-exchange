@@ -111,6 +111,7 @@ const linkRow = (overrides?: Record<string, unknown>) => ({
   scope_id: null,
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T12:00:00Z'),
+  ttl: null,
   attribute_id: null,
   attribute_name: null,
   attribute_value: null,
@@ -189,6 +190,7 @@ describe('getLinkedIdentifier handler', () => {
       scopeId: null,
       idxId: IDX_ID,
       createdAt: '2026-11-26T12:00:00.000Z',
+      ttl: null,
       attributes: [],
     });
     expect(kmsSend).not.toHaveBeenCalled();

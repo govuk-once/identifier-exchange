@@ -1,5 +1,6 @@
 import type { RouteDefinition } from './define-route.js';
 import { exchangeIdentifierRoute } from './exchange-identifier/exchange-identifier.route.js';
+import { getAllIdentifiersRoute } from './get-all-identifiers/get-all-identifiers.route.js';
 import { getLinkedIdentifierRoute } from './get-linked-identifier/get-linked-identifier.route.js';
 import { linkIdentifierRoute } from './link-identifier/link-identifier.route.js';
 import { purgeIdentifiersRoute } from './purge-identifiers/purge-identifiers.route.js';
@@ -21,5 +22,6 @@ export const routes: readonly RouteDefinition[] = [
   exchangeIdentifierRoute,
   getLinkedIdentifierRoute,
   unlinkIdentifierRoute,
+  getAllIdentifiersRoute,
   purgeIdentifiersRoute,
 ];

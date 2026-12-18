@@ -1,8 +1,8 @@
 import { KMSClient } from '@aws-sdk/client-kms';
 import { z } from 'zod';
-import { createApiHandler, nullAsEmpty } from '../../api/create-api-handler.js';
-import { ConflictError, NotFoundError } from '../../api/http-errors.js';
-import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createApiHandler, nullAsEmpty } from '../../handlers/create-api-handler.js';
+import { ConflictError, NotFoundError } from '../../handlers/http-errors.js';
+import { requireEnvVars } from '../../handlers/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import { IdentifierAttributeDto } from '../../db/identifier-attributes/identifier-attribute.js';
 import {

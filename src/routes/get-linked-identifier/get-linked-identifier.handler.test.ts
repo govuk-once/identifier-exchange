@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DecryptCommand, GenerateDataKeyCommand, KMSClient } from '@aws-sdk/client-kms';
 import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { apiErrorResponse } from '../../api/errors.js';
+import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
 import { IdentifierAttributeDto } from '../../db/identifier-attributes/identifier-attribute.js';
 import { getLinkedIdentifierSuccessResponse } from './get-linked-identifier.route.js';

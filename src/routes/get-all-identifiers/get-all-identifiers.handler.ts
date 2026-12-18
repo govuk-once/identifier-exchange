@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { createApiHandler, nullAsEmpty } from '../../api/create-api-handler.js';
-import { NotFoundError } from '../../api/http-errors.js';
-import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createApiHandler, nullAsEmpty } from '../../handlers/create-api-handler.js';
+import { NotFoundError } from '../../handlers/http-errors.js';
+import { requireEnvVars } from '../../handlers/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import { getAllIdentifiers } from '../../db/linked-identifiers/get-all-identifiers.query.js';
 import {

@@ -1,6 +1,6 @@
 import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { apiErrorResponse } from '../../api/errors.js';
+import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
 import { getAllIdentifiersSuccessResponse } from './get-all-identifiers.route.js';
 

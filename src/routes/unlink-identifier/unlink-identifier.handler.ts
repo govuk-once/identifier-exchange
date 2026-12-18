@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { createApiHandler, nullAsEmpty } from '../../api/create-api-handler.js';
-import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createApiHandler, nullAsEmpty } from '../../handlers/create-api-handler.js';
+import { requireEnvVars } from '../../handlers/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import { unlinkIdentifier } from '../../db/unlink-identifiers/unlink-identifier.query.js';
 import {

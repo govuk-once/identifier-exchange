@@ -15,6 +15,7 @@ const row = (overrides: Partial<LinkedIdentifierDSQL> = {}): LinkedIdentifierDSQ
   scope_id: 'device-1234',
   idx_id: IDX_ID,
   created_at: new Date('2026-11-26T14:19:27.123Z'),
+  ttl: null,
   ...overrides,
 });
 
@@ -30,7 +31,14 @@ describe('toLinkedIdentifier', () => {
       scopeId: 'device-1234',
       idxId: IDX_ID,
       createdAt: '2026-11-26T14:19:27.123Z',
+      ttl: null,
     });
+  });
+
+  test('normalises a ttl to ISO 8601 UTC', () => {
+    expect(toLinkedIdentifier(row({ ttl: '2027-01-31 00:00:00+00' })).ttl).toBe(
+      '2027-01-31T00:00:00.000Z',
+    );
   });
 
   test('keeps a null scope, scopeId and idxId as null (an idx anchor row)', () => {

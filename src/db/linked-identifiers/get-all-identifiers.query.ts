@@ -41,7 +41,8 @@ SELECT
     li.scope,
     li.scope_id,
     li.idx_id,
-    li.created_at
+    li.created_at,
+    li.ttl
 FROM linked_identifiers li
 INNER JOIN caller_group cg ON li.idx_id = cg.idx_id
 WHERE li.linked_service != 'idx'

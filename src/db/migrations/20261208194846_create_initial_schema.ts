@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { roleArnLiteral, roleExists } from '../migrator/roles.js';
+import { mappedRoleArnLiteral, roleExists } from '../migrator/roles.js';
 import type { MigrationDb } from '../migrator/types.js';
 
 // DSQL rules for migrations:
@@ -119,14 +119,14 @@ const TABLES = [
 
 export async function up(db: MigrationDb): Promise<void> {
   // Read every ARN before changing anything, so a missing variable fails fast.
-  const roles = ROLES.map((role) => ({ ...role, arn: roleArnLiteral(role.arnEnvVar) }));
+  const roles = ROLES.map((role) => ({ ...role, arn: mappedRoleArnLiteral(role.arnEnvVar) }));
 
   for (const { name, arn } of roles) {
     const role = sql.identifier(name);
     if (!(await roleExists(db, name))) {
       await db.execute(sql`CREATE ROLE ${role} WITH LOGIN`);
     }
-    await db.execute(sql`AWS IAM GRANT ${role} TO ${arn}`);
+    if (arn) await db.execute(sql`AWS IAM GRANT ${role} TO ${arn}`);
   }
 
   for (const { name, create, indexes } of TABLES) {
@@ -144,7 +144,7 @@ export async function up(db: MigrationDb): Promise<void> {
 }
 
 export async function down(db: MigrationDb): Promise<void> {
-  const roles = ROLES.map((role) => ({ ...role, arn: roleArnLiteral(role.arnEnvVar) }));
+  const roles = ROLES.map((role) => ({ ...role, arn: mappedRoleArnLiteral(role.arnEnvVar) }));
 
   // Dropping a table also drops its privileges, so there is nothing to REVOKE
   // (and REVOKE would fail on a re-run once the table is gone).
@@ -160,7 +160,7 @@ export async function down(db: MigrationDb): Promise<void> {
       continue;
     }
     const role = sql.identifier(name);
-    await db.execute(sql`AWS IAM REVOKE ${role} FROM ${arn}`);
+    if (arn) await db.execute(sql`AWS IAM REVOKE ${role} FROM ${arn}`);
     await db.execute(sql`DROP ROLE IF EXISTS ${role}`);
   }
 }

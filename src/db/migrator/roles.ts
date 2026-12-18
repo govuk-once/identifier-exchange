@@ -18,6 +18,20 @@ export const roleArnLiteral = (envVar: string) => {
   return sql.raw(`'${arn}'`);
 };
 
+/**
+ * False against the local DSQL emulator (`dev sam:start` sets DSQL_LOCAL_ENDPOINT):
+ * it has no IAM and rejects AWS IAM GRANT/REVOKE. Always true when deployed.
+ */
+export const mapsIamRoles = (): boolean => process.env['DSQL_LOCAL_ENDPOINT'] === undefined;
+
+/**
+ * roleArnLiteral(envVar) when IAM roles are mapped; undefined against the local
+ * emulator, where the AWS IAM GRANT/REVOKE it is for are skipped. The database
+ * roles and their table grants are created either way.
+ */
+export const mappedRoleArnLiteral = (envVar: string) =>
+  mapsIamRoles() ? roleArnLiteral(envVar) : undefined;
+
 /** Postgres has no CREATE ROLE IF NOT EXISTS, and DSQL has no DO blocks. */
 export const roleExists = async (db: MigrationDb, name: string) => {
   const { rows } = await db.execute(sql`SELECT 1 FROM pg_roles WHERE rolname = ${name}`);

@@ -1,0 +1,20 @@
+meta {
+  name: Purge an anchored identifier's whole group, idempotently
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/purge/:domain/:domainId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  domain: {{domain}}
+  domainId: {{domainId}}
+}
+
+docs {
+  Purge an anchored identifier's whole group, idempotently
+}

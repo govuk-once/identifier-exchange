@@ -19,7 +19,7 @@ const lambdaContext = { awsRequestId: 'aws-request-1' } as Context;
 
 describe('cdc handler', () => {
   test('resolves when there are no records', async () => {
-    await expect(handler(sqsEvent(), lambdaContext)).resolves.toBeUndefined();
+    await expect(handler(sqsEvent(), lambdaContext)).resolves.toEqual({ batchItemFailures: [] });
   });
 
   test('processes each record in the batch without error', async () => {
@@ -31,10 +31,12 @@ describe('cdc handler', () => {
         ),
         lambdaContext,
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ batchItemFailures: [] });
   });
 
   test('does not throw on unexpected body shapes', async () => {
-    await expect(handler(sqsEvent(record('plain string')), lambdaContext)).resolves.toBeUndefined();
+    await expect(handler(sqsEvent(record('plain string')), lambdaContext)).resolves.toEqual({
+      batchItemFailures: [],
+    });
   });
 });

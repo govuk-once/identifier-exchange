@@ -1,8 +1,8 @@
 import { SendMessageBatchCommand, SQSClient } from '@aws-sdk/client-sqs';
 import type { SendMessageBatchRequestEntry } from '@aws-sdk/client-sqs';
 import type { Context, ScheduledEvent } from 'aws-lambda';
-import { createHandlerDeps } from '../../api/handler-context.js';
-import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createHandlerDeps } from '../../handlers/handler-context.js';
+import { requireEnvVars } from '../../handlers/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import {
   NIL_UUID,

@@ -1,6 +1,6 @@
 import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { apiErrorResponse } from '../../api/errors.js';
+import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
 import type { LinkRow } from '../../db/unlink-identifiers/unlink-identifier.testing.js';
 import { unlinkIdentifierSuccessResponse } from '../unlink-identifier/unlink-identifier.route.js';

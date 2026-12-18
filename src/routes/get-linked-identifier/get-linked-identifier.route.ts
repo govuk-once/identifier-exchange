@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiErrorResponse } from '../../api/errors.js';
+import { apiErrorResponse } from '../../handlers/errors.js';
 import { linkedAttributeResponse } from '../exchange-identifier/exchange-identifier.route.js';
 import { linkedIdentifierResponse } from '../link-identifier/link-identifier.route.js';
 import { defineRoute } from '../define-route.js';

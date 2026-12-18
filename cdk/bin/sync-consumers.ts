@@ -5,7 +5,7 @@
  *   CONSUMERS='{...}' pnpm cdk:predeploy
  */
 import * as cdk from 'aws-cdk-lib';
-import { requireEnvVars } from '../../src/api/require-env-vars.js';
+import { requireEnvVars } from '../../src/handlers/require-env-vars.js';
 import { routes } from '../../src/routes/index.js';
 import { allowsAccountPrincipals, syncConsumers } from '../lib/consumers/load-consumers.js';
 import { ContextHelper, enviromentFromProcess } from '../lib/utils/context-helper.js';

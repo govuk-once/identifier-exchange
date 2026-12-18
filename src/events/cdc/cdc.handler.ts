@@ -1,5 +1,5 @@
-import { createSQSHandler } from '../../api/create-sqs-handler.js';
-import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createSQSHandler } from '../../handlers/create-sqs-handler.js';
+import { requireEnvVars } from '../../handlers/require-env-vars.js';
 
 const { CLUSTER_ARN } = requireEnvVars('CLUSTER_ARN');
 

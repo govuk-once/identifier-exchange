@@ -1,5 +1,5 @@
-import { requireEnvVars } from '../../api/require-env-vars.js';
-import { createSQSHandler } from '../../api/create-sqs-handler.js';
+import { requireEnvVars } from '../../handlers/require-env-vars.js';
+import { createSQSHandler } from '../../handlers/create-sqs-handler.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import { deleteExpiredIdentifier } from '../../db/linked-identifiers/delete-expired-identifiers.query.js';
 

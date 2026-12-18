@@ -7,7 +7,7 @@ import {
   runInTransaction,
   withRetry,
 } from './dsql-clients.js';
-import { NotFoundError } from '../api/http-errors.js';
+import { NotFoundError } from '../handlers/http-errors.js';
 import { DELETE_ROLE } from './migrations/20261208194846_create_initial_schema.js';
 
 const pgError = (code: string) => Object.assign(new Error(`pg error ${code}`), { code });

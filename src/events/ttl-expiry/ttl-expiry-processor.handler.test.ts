@@ -1,6 +1,6 @@
 import type { Context, SQSEvent, SQSRecord } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type * as DsqlClientsModule from '../db/dsql-clients.js';
+import type * as DsqlClientsModule from '../../db/dsql-clients.js';
 
 const uuid = (n: number) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
 
@@ -15,18 +15,18 @@ const db = vi.hoisted(() => {
   };
 });
 
-vi.mock('../db/dsql-clients.js', async (importOriginal) => ({
+vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
   ...(await importOriginal<typeof DsqlClientsModule>()),
   createDsqlClients: db.createDsqlClients,
   runInTransaction: db.runInTransaction,
 }));
 
-vi.mock('../db/linked-identifiers/delete-expired-identifiers.query.js', () => ({
+vi.mock('../../db/linked-identifiers/delete-expired-identifiers.query.js', () => ({
   deleteExpiredIdentifier: vi.fn().mockResolvedValue(undefined),
 }));
 
 const { deleteExpiredIdentifier } =
-  await import('../db/linked-identifiers/delete-expired-identifiers.query.js');
+  await import('../../db/linked-identifiers/delete-expired-identifiers.query.js');
 const { handler } = await import('./ttl-expiry-processor.handler.js');
 
 const record = (linkedIdentifierId: string, messageId = `msg-${linkedIdentifierId}`): SQSRecord =>

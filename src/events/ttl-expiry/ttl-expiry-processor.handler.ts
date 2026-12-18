@@ -1,7 +1,7 @@
-import { requireEnvVars } from '../api/require-env-vars.js';
-import { createSQSHandler } from '../api/create-sqs-handler.js';
-import { createDsqlClients } from '../db/dsql-clients.js';
-import { deleteExpiredIdentifier } from '../db/linked-identifiers/delete-expired-identifiers.query.js';
+import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createSQSHandler } from '../../api/create-sqs-handler.js';
+import { createDsqlClients } from '../../db/dsql-clients.js';
+import { deleteExpiredIdentifier } from '../../db/linked-identifiers/delete-expired-identifiers.query.js';
 
 const { CLUSTER_ENDPOINT } = requireEnvVars('CLUSTER_ENDPOINT');
 
@@ -15,7 +15,7 @@ export const handler = createSQSHandler<{ linkedIdentifierId: string }>(
     logger.debug('Deleted expired identifier', { linkedIdentifierId });
   },
   {
-    serviceName: 'exchange-api ttl-expiry-processor',
+    serviceName: 'identifier-events ttl-expiry-processor',
     dsqlClients,
   },
 );

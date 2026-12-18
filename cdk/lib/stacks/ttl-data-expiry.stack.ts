@@ -85,7 +85,7 @@ export class TtlDataExpiryStack extends cdk.Stack {
 
     const queuerName = ContextHelper.get(this, 'resourceName', 'ttl-expiry-queuer');
     const queuerBaseProps = standardNodejsFunctionProps(
-      'src/handlers/ttl-expiry-queuer.handler.ts',
+      'src/events/ttl-expiry/ttl-expiry-queuer.handler.ts',
       isProd,
     );
 
@@ -116,7 +116,7 @@ export class TtlDataExpiryStack extends cdk.Stack {
 
     const processorName = ContextHelper.get(this, 'resourceName', 'ttl-expiry-processor');
     const processorBaseProps = standardNodejsFunctionProps(
-      'src/handlers/ttl-expiry-processor.handler.ts',
+      'src/events/ttl-expiry/ttl-expiry-processor.handler.ts',
       isProd,
     );
 

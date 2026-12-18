@@ -1,19 +1,19 @@
 import { SendMessageBatchCommand, SQSClient } from '@aws-sdk/client-sqs';
 import type { SendMessageBatchRequestEntry } from '@aws-sdk/client-sqs';
-import { Logger } from '@aws-lambda-powertools/logger';
-import { Tracer } from '@aws-lambda-powertools/tracer';
 import type { Context, ScheduledEvent } from 'aws-lambda';
-import { requireEnvVars } from '../api/require-env-vars.js';
-import { createDsqlClients } from '../db/dsql-clients.js';
+import { createHandlerDeps } from '../../api/handler-context.js';
+import { requireEnvVars } from '../../api/require-env-vars.js';
+import { createDsqlClients } from '../../db/dsql-clients.js';
 import {
   NIL_UUID,
   getExpiredIdentifierPage,
-} from '../db/linked-identifiers/get-expired-identifiers.query.js';
+} from '../../db/linked-identifiers/get-expired-identifiers.query.js';
 
 const { CLUSTER_ENDPOINT, QUEUE_URL } = requireEnvVars('CLUSTER_ENDPOINT', 'QUEUE_URL');
 
-const logger = new Logger({ serviceName: 'exchange-api ttl-expiry-queuer' });
-const tracer = new Tracer({ serviceName: 'exchange-api ttl-expiry-queuer' });
+const { logger, tracer } = createHandlerDeps({
+  serviceName: 'identifier-events ttl-expiry-queuer',
+});
 
 const { readClient } = createDsqlClients(['read'], { host: CLUSTER_ENDPOINT });
 const sqsClient = new SQSClient({});

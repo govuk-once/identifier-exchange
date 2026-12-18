@@ -1,8 +1,8 @@
 import { SendMessageBatchCommand, SQSClient } from '@aws-sdk/client-sqs';
 import type { Context, ScheduledEvent } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type * as DsqlClientsModule from '../db/dsql-clients.js';
-import { PAGE_SIZE } from '../db/linked-identifiers/get-expired-identifiers.query.js';
+import type * as DsqlClientsModule from '../../db/dsql-clients.js';
+import { PAGE_SIZE } from '../../db/linked-identifiers/get-expired-identifiers.query.js';
 
 const uuid = (n: number) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
 
@@ -17,7 +17,7 @@ const db = vi.hoisted(() => {
   };
 });
 
-vi.mock('../db/dsql-clients.js', async (importOriginal) => ({
+vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
   ...(await importOriginal<typeof DsqlClientsModule>()),
   createDsqlClients: db.createDsqlClients,
 }));

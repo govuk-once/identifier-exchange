@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiErrorResponse } from '../../api/errors.js';
+import { apiErrorResponse } from '../../handlers/errors.js';
 import { defineRoute } from '../define-route.js';
 
 // 1. Input validation schemas

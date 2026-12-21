@@ -35,11 +35,11 @@ WITH caller_group AS (
     SELECT idx_id
     FROM linked_identifiers
     WHERE idx_id IS NOT NULL
+      AND (ttl IS NULL OR ttl > now())
       AND (
           (service = $1 AND service_id = $2)
           OR (linked_service = $1 AND linked_service_id = $2)
       )
-      AND (ttl IS NULL OR ttl > now())
     UNION
     SELECT linked_service_id::uuid AS idx_id
     FROM linked_identifiers

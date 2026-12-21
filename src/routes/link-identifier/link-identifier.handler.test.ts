@@ -1,7 +1,7 @@
 import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type * as KmsModule from '@aws-sdk/client-kms';
-import { apiErrorResponse } from '../../api/errors.js';
+import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
 import { linkedIdentifierResponse } from './link-identifier.route.js';
 

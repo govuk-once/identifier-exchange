@@ -50,7 +50,7 @@ export class CdcStack extends cdk.Stack {
     });
 
     const functionName = ContextHelper.get(this, 'resourceName', 'cdc');
-    const baseProps = standardNodejsFunctionProps('src/handlers/cdc.handler.ts', isProd);
+    const baseProps = standardNodejsFunctionProps('src/events/cdc/cdc.handler.ts', isProd);
     this.handler = new nodejs.NodejsFunction(this, 'CdcHandler', {
       ...baseProps,
       functionName,

@@ -152,6 +152,9 @@ export class DataMigratorStack extends cdk.Stack {
       }),
     });
 
+    // SAM uses this to trigger migrator
+    this.migrator.node.addMetadata('sam:migrator', {});
+
     // Admin is needed to create roles and run AWS IAM GRANT; DbConnect alone
     // would only allow connecting as a custom database role.
     this.migrator.addToRolePolicy(

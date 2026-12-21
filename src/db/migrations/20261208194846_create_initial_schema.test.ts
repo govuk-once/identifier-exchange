@@ -96,6 +96,22 @@ describe('20261208194846_create_initial_schema', () => {
     expect(starting(fake, 'DROP ROLE')).toEqual([]);
   });
 
+  test('against the local emulator, roles and grants are made without IAM mapping', async () => {
+    for (const name of Object.keys(MIGRATOR_ENV)) vi.stubEnv(name, '');
+    vi.stubEnv('DSQL_LOCAL_ENDPOINT', 'sam-dsql-emulator');
+
+    const fake = db(false);
+    await up(fake);
+    expect(starting(fake, 'CREATE ROLE')).toHaveLength(3);
+    expect(starting(fake, 'GRANT')).toHaveLength(6);
+    expect(starting(fake, 'AWS IAM')).toEqual([]);
+
+    const dropped = db(true);
+    await down(dropped);
+    expect(starting(dropped, 'DROP ROLE')).toHaveLength(3);
+    expect(starting(dropped, 'AWS IAM')).toEqual([]);
+  });
+
   test.each(Object.keys(MIGRATOR_ENV))(
     'fails before changing anything if %s is missing',
     async (envVar) => {

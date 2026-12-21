@@ -59,6 +59,10 @@ describe('GET_ALL_IDENTIFIERS_SQL', () => {
     expect(sql).toContain('li.scope_id = $4');
   });
 
+  it('selects ttl, which toLinkedIdentifier maps', () => {
+    expect(sql).toContain('li.created_at, li.ttl FROM');
+  });
+
   it('orders results newest first', () => {
     expect(sql).toContain('ORDER BY li.created_at DESC');
   });

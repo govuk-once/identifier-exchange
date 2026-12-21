@@ -1,0 +1,25 @@
+meta {
+  name: Get all linked identifiers for an identifier
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/identities/:service/:serviceId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  service: {{service}}
+  serviceId: {{serviceId}}
+}
+
+params:query {
+  ~scope: {{scope}}
+  ~scopeId: {{scopeId}}
+}
+
+docs {
+  Get all linked identifiers for an identifier
+}

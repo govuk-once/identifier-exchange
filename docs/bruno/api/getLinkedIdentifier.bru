@@ -1,0 +1,22 @@
+meta {
+  name: Check whether two identifiers are linked, and return the link with its attributes
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/link/:service/:serviceId/:linkedService/:linkedServiceId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  service: {{service}}
+  serviceId: {{serviceId}}
+  linkedService: {{linkedService}}
+  linkedServiceId: {{linkedServiceId}}
+}
+
+docs {
+  Check whether two identifiers are linked, and return the link with its attributes
+}

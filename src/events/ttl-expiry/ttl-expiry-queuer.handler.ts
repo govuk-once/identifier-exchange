@@ -1,7 +1,7 @@
 import { SendMessageBatchCommand, SQSClient } from '@aws-sdk/client-sqs';
 import type { SendMessageBatchRequestEntry } from '@aws-sdk/client-sqs';
-import type { Context, ScheduledEvent } from 'aws-lambda';
-import { createHandlerDeps } from '../../handlers/handler-context.js';
+import type { Logger } from '@aws-lambda-powertools/logger';
+import { createScheduledHandler } from '../../handlers/create-scheduled-handler.js';
 import { requireEnvVars } from '../../handlers/require-env-vars.js';
 import { createDsqlClients } from '../../db/dsql-clients.js';
 import {
@@ -11,17 +11,13 @@ import {
 
 const { CLUSTER_ENDPOINT, QUEUE_URL } = requireEnvVars('CLUSTER_ENDPOINT', 'QUEUE_URL');
 
-const { logger, tracer } = createHandlerDeps({
-  serviceName: 'identifier-events ttl-expiry-queuer',
-});
-
-const { readClient } = createDsqlClients(['read'], { host: CLUSTER_ENDPOINT });
+const dsqlClients = createDsqlClients(['read'], { host: CLUSTER_ENDPOINT });
 const sqsClient = new SQSClient({});
 
 // SendMessageBatch allows at most 10 entries per call.
 const SQS_BATCH_SIZE = 10;
 
-const enqueuePage = async (ids: string[]): Promise<number> => {
+const enqueuePage = async (ids: string[], logger: Logger): Promise<number> => {
   let failureCount = 0;
 
   for (let i = 0; i < ids.length; i += SQS_BATCH_SIZE) {
@@ -51,35 +47,34 @@ const enqueuePage = async (ids: string[]): Promise<number> => {
   return failureCount;
 };
 
-export const handler = async (_event: ScheduledEvent, context: Context): Promise<void> => {
-  logger.addContext(context);
-  tracer.annotateColdStart();
-  tracer.addServiceNameAnnotation();
+export const handler = createScheduledHandler(
+  async (_event, { logger, dsql }) => {
+    let cursor = NIL_UUID;
+    let totalEnqueued = 0;
+    let totalFailed = 0;
+    let page = 0;
 
-  let cursor = NIL_UUID;
-  let totalEnqueued = 0;
-  let totalFailed = 0;
-  let page = 0;
+    for (;;) {
+      const { ids, nextCursor } = await getExpiredIdentifierPage(dsql.readClient, cursor); // NOSONAR: sequential intentional — each page depends on the previous cursor
 
-  for (;;) {
-    const { ids, nextCursor } = await getExpiredIdentifierPage(readClient, cursor);
+      if (ids.length === 0) break;
 
-    if (ids.length === 0) {
-      break;
+      const failureCount = await enqueuePage(ids, logger);
+      page += 1;
+      totalEnqueued += ids.length - failureCount;
+      totalFailed += failureCount;
+
+      logger.info('Enqueued page of expired identifiers', {
+        page,
+        count: ids.length,
+        failureCount,
+      });
+
+      if (nextCursor === null) break;
+      cursor = nextCursor;
     }
 
-    const failureCount = await enqueuePage(ids);
-    page += 1;
-    totalEnqueued += ids.length - failureCount;
-    totalFailed += failureCount;
-
-    logger.info('Enqueued page of expired identifiers', { page, count: ids.length, failureCount });
-
-    if (nextCursor === null) {
-      break;
-    }
-    cursor = nextCursor;
-  }
-
-  logger.info('TTL expiry queuer complete', { totalEnqueued, totalFailed, pages: page });
-};
+    logger.info('TTL expiry queuer complete', { totalEnqueued, totalFailed, pages: page });
+  },
+  { serviceName: 'identifier-events ttl-expiry-queuer', dsqlClients },
+);

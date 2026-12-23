@@ -201,6 +201,34 @@ describe('Exchange Api Stack', () => {
     });
   });
 
+  test('creates an API Gateway access log group with retention and structured JSON access logging', () => {
+    const { template } = synth();
+
+    const [, logGroup] = Object.entries(
+      template.findResources('AWS::Logs::LogGroup', {
+        Properties: {
+          LogGroupName: `/aws/apigateway/development-identifier-exchange-exchange-api/v1`,
+        },
+      }),
+    )[0]!;
+
+    expect(logGroup['Properties'].RetentionInDays).toBe(90);
+    expect(logGroup['DeletionPolicy']).toBe('Delete');
+
+    template.hasResourceProperties('AWS::ApiGateway::Stage', {
+      StageName: 'v1',
+      AccessLogSetting: {
+        DestinationArn: Match.anyValue(),
+        Format: Match.stringLikeRegexp('"requestId":"\\$context.requestId"'),
+      },
+    });
+    template.hasResourceProperties('AWS::ApiGateway::Stage', {
+      AccessLogSetting: {
+        Format: Match.stringLikeRegexp('"httpMethod":"\\$context.httpMethod"'),
+      },
+    });
+  });
+
   test('in production, logs at INFO and keeps log groups when the stack is deleted', () => {
     const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
     ContextHelper.setAll(app, {

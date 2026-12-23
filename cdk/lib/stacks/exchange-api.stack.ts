@@ -135,8 +135,15 @@ export class ExchangeApiStack extends cdk.Stack {
       ]),
     ];
 
+    const apiName = ContextHelper.get(this, 'resourceName', 'exchange-api');
+    const apiAccessLogGroup = new logs.LogGroup(this, 'ApiAccessLogs', {
+      logGroupName: `/aws/apigateway/${apiName}/${API_STAGE_NAME}`,
+      retention: logs.RetentionDays.THREE_MONTHS,
+      removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+    });
+
     this.api = new apigateway.RestApi(this, 'ExchangeApi', {
-      restApiName: ContextHelper.get(this, 'resourceName', 'exchange-api'),
+      restApiName: apiName,
       description: 'Identifier exchange API (private, SigV4 only)',
       endpointConfiguration: {
         types: [apigateway.EndpointType.PRIVATE],
@@ -169,7 +176,29 @@ export class ExchangeApiStack extends cdk.Stack {
           }),
         ],
       }),
-      deployOptions: { stageName: API_STAGE_NAME },
+      deployOptions: {
+        stageName: API_STAGE_NAME,
+        accessLogDestination: new apigateway.LogGroupLogDestination(apiAccessLogGroup),
+        accessLogFormat: apigateway.AccessLogFormat.custom(
+          JSON.stringify({
+            requestId: '$context.requestId',
+            extendedRequestId: '$context.extendedRequestId',
+            ip: '$context.identity.sourceIp',
+            caller: '$context.identity.caller',
+            userArn: '$context.identity.userArn',
+            requestTime: '$context.requestTime',
+            httpMethod: '$context.httpMethod',
+            resourcePath: '$context.resourcePath',
+            path: '$context.path',
+            status: '$context.status',
+            integrationStatus: '$context.integration.status',
+            responseLatency: '$context.responseLatency',
+            integrationLatency: '$context.integrationLatency',
+            errorMessage: '$context.error.message',
+            integrationErrorMessage: '$context.integration.error',
+          }),
+        ),
+      },
       // The API Gateway CloudWatch role is one per account and region; an
       // isolated (PR) stack must not create or delete it.
       cloudWatchRole: false,

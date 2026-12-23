@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type * as KmsModule from '@aws-sdk/client-kms';
 import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
+import type * as ObservabilityModule from '../../handlers/observability.js';
 import { linkedIdentifierResponse } from './link-identifier.route.js';
 
 const KEY_ARN = 'arn:aws:kms:eu-west-2:123456789012:key/11111111-2222-3333-4444-555555555555';
@@ -18,6 +19,8 @@ const mocks = vi.hoisted(() => {
   process.env['CLUSTER_ENDPOINT'] = 'cluster.dsql.eu-west-2.on.aws';
   process.env['DATA_ENCRYPTION_KEY_ARN'] =
     'arn:aws:kms:eu-west-2:123456789012:key/11111111-2222-3333-4444-555555555555';
+  const setCorrelation = vi.fn();
+  const createPowertoolsTelemetryAdapter = vi.fn(() => ({ setCorrelation, recordError: vi.fn() }));
   const statements: { sql: string; params?: unknown[] | undefined }[] = [];
   const state = {
     /** One entry per execution of the link query: rows to return, or an error to throw. */
@@ -45,12 +48,19 @@ const mocks = vi.hoisted(() => {
     pool,
     kmsSend,
     createDsqlClients: vi.fn(() => ({ writeClient: pool })),
+    setCorrelation,
+    createPowertoolsTelemetryAdapter,
   };
 });
 
 vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
   ...(await importOriginal<typeof DsqlClientsModule>()),
   createDsqlClients: mocks.createDsqlClients,
+}));
+
+vi.mock('../../handlers/observability.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ObservabilityModule>()),
+  createPowertoolsTelemetryAdapter: mocks.createPowertoolsTelemetryAdapter,
 }));
 
 vi.mock('@aws-sdk/client-kms', async (importOriginal) => ({
@@ -106,6 +116,7 @@ beforeEach(() => {
   mocks.state.linkResults = [];
   mocks.release.mockClear();
   mocks.pool.connect.mockClear();
+  mocks.setCorrelation.mockClear();
   mocks.kmsSend.mockReset();
   mocks.kmsSend.mockImplementation(async () => ({
     Plaintext: new Uint8Array(32).fill(7),
@@ -162,6 +173,10 @@ describe('linkIdentifier handler', () => {
     });
     expect(verbs()).toEqual(['BEGIN', 'WITH', 'COMMIT']);
     expect(mocks.release).toHaveBeenCalledOnce();
+    expect(mocks.setCorrelation).toHaveBeenCalledWith(
+      { requestId: 'request-1' },
+      { linkCreated: true, attributeCount: 0 },
+    );
   });
 
   test('passes every value as a bind parameter, with a freshly minted idx_id', async () => {
@@ -222,6 +237,10 @@ describe('linkIdentifier handler', () => {
     expect(result.statusCode).toBe(200);
     expect(parse(result)).toMatchObject({ id: LINK_ID, idxId: IDX_ID });
     expect(parse(result)).not.toHaveProperty('created');
+    expect(mocks.setCorrelation).toHaveBeenCalledWith(
+      { requestId: 'request-1' },
+      { linkCreated: false, attributeCount: 0 },
+    );
   });
 
   test('encrypts each attribute for the link and upserts them in one statement', async () => {
@@ -259,6 +278,10 @@ describe('linkIdentifier handler', () => {
     expect(params[3]).toBe(Buffer.from('wrapped-key').toString('base64'));
     expect(inserts[0]?.sql).toContain('ON CONFLICT (linked_identifier_id, name)');
     expect(verbs()).toEqual(['BEGIN', 'WITH', 'INSERT', 'COMMIT']);
+    expect(mocks.setCorrelation).toHaveBeenCalledWith(
+      { requestId: 'request-1' },
+      { linkCreated: true, attributeCount: 2 },
+    );
   });
 
   test('saves attributes against the existing link on a repeat request', async () => {

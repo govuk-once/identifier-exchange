@@ -2,6 +2,7 @@ import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
+import type * as ObservabilityModule from '../../handlers/observability.js';
 import type { LinkRow } from '../../db/unlink-identifiers/unlink-identifier.testing.js';
 import { unlinkIdentifierSuccessResponse } from '../unlink-identifier/unlink-identifier.route.js';
 
@@ -12,6 +13,8 @@ const HMRC_ID = '44444444-4444-4444-8444-444444444444';
 
 // The handler builds its pool at import, so the environment and the pool
 // factory have to be in place first.
+const setCorrelation = vi.hoisted(() => vi.fn());
+
 const db = vi.hoisted(async () => {
   process.env['CLUSTER_ENDPOINT'] = 'cluster.dsql.eu-west-2.on.aws';
   const { FakeLinkStore } =
@@ -28,6 +31,11 @@ const db = vi.hoisted(async () => {
 vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
   ...(await importOriginal<typeof DsqlClientsModule>()),
   createDsqlClients: (await db).createDsqlClients,
+}));
+
+vi.mock('../../handlers/observability.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ObservabilityModule>()),
+  createPowertoolsTelemetryAdapter: vi.fn(() => ({ setCorrelation, recordError: vi.fn() })),
 }));
 
 const { handler } = await import('./unlink-identifier.handler.js');
@@ -70,6 +78,7 @@ const store = () => holder.store;
 beforeEach(() => {
   holder.store = new FakeLinkStore();
   pool.connect.mockClear();
+  setCorrelation.mockClear();
 });
 
 describe('unlinkIdentifier handler', () => {
@@ -91,6 +100,7 @@ describe('unlinkIdentifier handler', () => {
       expect(unlinkIdentifierSuccessResponse.parse(body(result))).toEqual({ unlinked: true });
       expect(store().links.map(({ id }) => id)).toEqual(['anchor', 'hmrc-link']);
       expect(store().attributes).toEqual([]);
+      expect(setCorrelation).toHaveBeenCalledWith({ requestId: 'request-1' }, { removedCount: 1 });
     });
 
     test('keeps the idx anchor when the final link is removed', async () => {
@@ -112,6 +122,7 @@ describe('unlinkIdentifier handler', () => {
       expect(body(result)).toEqual({ unlinked: true });
       expect(store().links).toEqual([anchor, hmrc]);
       expect(store().statementNames().at(-1)).toBe('COMMIT');
+      expect(setCorrelation).toHaveBeenCalledWith({ requestId: 'request-1' }, { removedCount: 0 });
     });
 
     test('a repeated request gets the same 200', async () => {

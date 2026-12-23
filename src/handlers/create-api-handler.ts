@@ -10,17 +10,18 @@ import {
   buildHandlerContext,
 } from './handler-context.js';
 import { HttpError, mapErrorToHttpResponse } from './http-errors.js';
+import { extractTraceId } from './observability.js';
 import { sanitiseResponse } from './sanitise.js';
 
 // The shared wrapper for API route handlers, in place of a middleware chain.
 // Per invocation, in this order, it:
-//   1. adds the Lambda context to the logger and opens an X-Ray subsegment;
+//   1. resolves requestId and traceId, binds both to the logger, and opens an X-Ray subsegment;
 //   2. parses a JSON body (400 if it is not JSON);
 //   3. validates the event with the handler's Zod schema (400 on failure);
 //   4. calls the handler with the validated event and a HandlerContext;
 //   5. sanitises and serialises the body it returns;
 //   6. maps a thrown HttpError to its response, and anything else to a 500;
-//   7. closes the subsegment.
+//   7. removes log keys and closes the subsegment.
 
 // Re-exported for consumers that import it from here.
 export type { WithRetryFn };
@@ -28,6 +29,8 @@ export type { WithRetryFn };
 export interface HandlerContext<TClients = DsqlClients> extends BaseHandlerContext<TClients> {
   /** API Gateway's request ID, also added to error responses. */
   requestId: string;
+  /** Root X-Ray trace ID (or W3C trace ID when available) for log/trace correlation. */
+  traceId?: string;
 }
 
 export interface HandlerResponse {
@@ -105,15 +108,20 @@ export const createApiHandler = <
   ) => Promise<HandlerResponse>,
   options: ApiHandlerOptions<TSchema, TClients> = {},
 ) => {
-  const { serviceName, logger, tracer, dsql } = createHandlerDeps(options);
+  const { serviceName, logger, tracer, telemetry, dsql } = createHandlerDeps(options);
 
   return async (
     rawEvent: APIGatewayProxyEvent,
     lambdaContext: Context,
   ): Promise<APIGatewayProxyResult> => {
     const requestId = rawEvent.requestContext?.requestId ?? lambdaContext.awsRequestId;
+    const traceId = extractTraceId(rawEvent.headers);
+    const logKeys: Record<string, string> = { requestId };
+    if (traceId) {
+      logKeys['traceId'] = traceId;
+    }
     logger.addContext(lambdaContext);
-    logger.appendKeys({ requestId });
+    logger.appendKeys(logKeys);
 
     const parentSegment = tracer.getSegment();
     const subsegment = parentSegment?.addNewSubsegment(`## ${serviceName}`);
@@ -121,6 +129,13 @@ export const createApiHandler = <
       tracer.setSegment(subsegment);
       tracer.annotateColdStart();
       tracer.addServiceNameAnnotation();
+      telemetry.setCorrelation(
+        { requestId, ...(traceId !== undefined && { traceId }) },
+        {
+          httpMethod: rawEvent.httpMethod,
+          routePath: rawEvent.resource ?? rawEvent.path,
+        },
+      );
     }
 
     try {
@@ -152,8 +167,9 @@ export const createApiHandler = <
       }
 
       const result = await fn(validated as ValidatedEvent<TSchema>, {
-        ...buildHandlerContext({ logger, tracer, dsql }, lambdaContext),
+        ...buildHandlerContext({ logger, telemetry, dsql }, lambdaContext),
         requestId,
+        ...(traceId !== undefined && { traceId }),
       });
 
       const body =
@@ -170,12 +186,12 @@ export const createApiHandler = <
       };
     } catch (error) {
       // An HttpError is an expected outcome, not a fault worth tracing.
-      if (!(error instanceof HttpError) && error instanceof Error) {
-        tracer.addErrorAsMetadata(error);
+      if (!(error instanceof HttpError)) {
+        telemetry.recordError(error);
       }
       return mapErrorToHttpResponse(error, logger, requestId);
     } finally {
-      logger.removeKeys(['requestId']);
+      logger.removeKeys(['requestId', 'traceId']);
       if (subsegment && parentSegment) {
         subsegment.close();
         tracer.setSegment(parentSegment);

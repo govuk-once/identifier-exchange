@@ -136,7 +136,7 @@ export class ExchangeApiStack extends cdk.Stack {
     ];
 
     const apiName = ContextHelper.get(this, 'resourceName', 'exchange-api');
-    // Check if the stacks are isolated stacks, eg PR stacks
+    // Check if the stacks are isolated stacks, eg. PR stacks
     const isIsolated = ContextHelper.get(this, 'developerId', false) !== undefined;
     const apiAccessLogGroup = isIsolated
       ? undefined

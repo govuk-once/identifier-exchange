@@ -201,6 +201,23 @@ describe('Exchange Api Stack', () => {
     });
   });
 
+  test('skips the access log group and AccessLogSetting for isolated (PR) stacks', () => {
+    const { template } = synth({}, 'pr-35');
+
+    expect(
+      Object.keys(
+        template.findResources('AWS::Logs::LogGroup', {
+          Properties: { LogGroupName: Match.stringLikeRegexp('/aws/apigateway/') },
+        }),
+      ),
+    ).toHaveLength(0);
+
+    template.hasResourceProperties('AWS::ApiGateway::Stage', {
+      StageName: 'v1',
+      AccessLogSetting: Match.absent(),
+    });
+  });
+
   test('creates an API Gateway access log group with retention and structured JSON access logging', () => {
     const { template } = synth();
 

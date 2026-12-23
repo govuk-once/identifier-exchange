@@ -273,6 +273,9 @@ importers:
       '@types/aws-lambda':
         specifier: 8.10.164
         version: 8.10.164
+      '@types/k6':
+        specifier: 2.3.1
+        version: 2.3.1
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1

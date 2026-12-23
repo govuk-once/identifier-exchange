@@ -25,7 +25,9 @@
     "migration:create": "node src/db/migrator/create-migration.ts",
     "export:openapi": "tsx scripts/export-openapi.ts",
     "sam:watch": "dev sam:start ./cdk/bin/main.app.ts",
-    "sam:build": "dev sam:start ./cdk/bin/main.app.ts --built"
+    "sam:build": "dev sam:start ./cdk/bin/main.app.ts --built",
+    "cucumber:local": "dev cucumber",
+    "k6:local": "dev k6"
   },
   "dependencies": {
     "@aws-lambda-powertools/logger": "^2.36.0",
@@ -42,8 +44,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@cucumber/cucumber": "13.3.0",
     "@esbuild/linux-x64": "0.28.2",
     "@govuk-connect/dev": "0.0.21",
+    "@types/aws-lambda": "8.10.164",
+    "@types/k6": "2.3.1",
     "@types/node": "24.13.3",
     "@types/pg": "8.23.1",
     "aws-cdk": "2.1136.0",

@@ -38,7 +38,7 @@ export const createSQSHandler = <TBody = unknown, TClients = DsqlClients>(
   fn: (body: TBody, context: BaseHandlerContext<TClients>) => Promise<void>,
   options: SqsHandlerOptions<TBody, TClients> = {},
 ) => {
-  const { logger, tracer, dsql } = createHandlerDeps(options);
+  const { logger, tracer, telemetry, dsql } = createHandlerDeps(options);
   const parseBody = options.parseBody ?? ((raw: string) => JSON.parse(raw) as TBody);
   const isBatchLevelError = options.isBatchLevelError ?? isDsqlConnectionError;
 
@@ -47,7 +47,7 @@ export const createSQSHandler = <TBody = unknown, TClients = DsqlClients>(
     tracer.annotateColdStart();
     tracer.addServiceNameAnnotation();
 
-    const context = buildHandlerContext({ logger, tracer, dsql }, lambdaContext);
+    const context = buildHandlerContext({ logger, telemetry, dsql }, lambdaContext);
     const batchItemFailures: { itemIdentifier: string }[] = [];
 
     for (const record of event.Records) {

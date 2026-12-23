@@ -7,6 +7,7 @@ import {
   type ScheduledHandlerContext,
   createScheduledHandler,
 } from './create-scheduled-handler.js';
+import type { TelemetryAdapter } from './observability.js';
 
 const lambdaContext = { awsRequestId: 'aws-request-1', functionName: 'fn' } as Context;
 const scheduledEvent = { source: 'aws.events' } as unknown as ScheduledEvent;
@@ -19,6 +20,12 @@ const fakeLogger = () =>
     error: vi.fn(),
   }) as unknown as Logger & Record<'addContext' | 'warn' | 'error', ReturnType<typeof vi.fn>>;
 
+const fakeTelemetry = () =>
+  ({
+    setCorrelation: vi.fn(),
+    recordError: vi.fn(),
+  }) as TelemetryAdapter & Record<'setCorrelation' | 'recordError', ReturnType<typeof vi.fn>>;
+
 const fakeTracer = () =>
   ({
     annotateColdStart: vi.fn(),
@@ -27,10 +34,12 @@ const fakeTracer = () =>
     Record<'annotateColdStart' | 'addServiceNameAnnotation', ReturnType<typeof vi.fn>>;
 
 let logger: ReturnType<typeof fakeLogger>;
+let telemetry: ReturnType<typeof fakeTelemetry>;
 let tracer: ReturnType<typeof fakeTracer>;
 
 beforeEach(() => {
   logger = fakeLogger();
+  telemetry = fakeTelemetry();
   tracer = fakeTracer();
 });
 
@@ -43,6 +52,7 @@ const build = <TClients = DsqlClients>(
     ...options,
     logger,
     tracer: tracer as unknown as Tracer,
+    telemetry,
   });
 
 describe('createScheduledHandler', () => {
@@ -57,7 +67,7 @@ describe('createScheduledHandler', () => {
     expect(event).toBe(scheduledEvent);
     expect(ctx).toMatchObject({
       logger,
-      tracer,
+      telemetry,
       dsql: dsqlClients,
       withRetry,
       runInTransaction,

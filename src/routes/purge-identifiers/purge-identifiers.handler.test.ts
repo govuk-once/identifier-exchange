@@ -2,6 +2,7 @@ import type { APIGatewayProxyEvent, Context } from 'aws-lambda';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { apiErrorResponse } from '../../handlers/errors.js';
 import type * as DsqlClientsModule from '../../db/dsql-clients.js';
+import type * as ObservabilityModule from '../../handlers/observability.js';
 import type { LinkRow } from '../../db/unlink-identifiers/unlink-identifier.testing.js';
 import { purgeIdentifiersSuccessResponse } from './purge-identifiers.route.js';
 
@@ -11,6 +12,8 @@ const DVLA_ID = '33333333-3333-4333-8333-333333333333';
 
 // The handler builds its pool at import, so the environment and the pool
 // factory have to be in place first.
+const setCorrelation = vi.hoisted(() => vi.fn());
+
 const db = vi.hoisted(async () => {
   process.env['CLUSTER_ENDPOINT'] = 'cluster.dsql.eu-west-2.on.aws';
   const { FakePurgeStore } =
@@ -27,6 +30,11 @@ const db = vi.hoisted(async () => {
 vi.mock('../../db/dsql-clients.js', async (importOriginal) => ({
   ...(await importOriginal<typeof DsqlClientsModule>()),
   createDsqlClients: (await db).createDsqlClients,
+}));
+
+vi.mock('../../handlers/observability.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ObservabilityModule>()),
+  createPowertoolsTelemetryAdapter: vi.fn(() => ({ setCorrelation, recordError: vi.fn() })),
 }));
 
 const { handler } = await import('./purge-identifiers.handler.js');
@@ -69,6 +77,7 @@ const nothingPurged = { purged: true, idxId: null, deletedCount: 0 };
 beforeEach(() => {
   holder.store = new FakePurgeStore();
   pool.connect.mockClear();
+  setCorrelation.mockClear();
 });
 
 describe('purgeIdentifiers handler', () => {
@@ -93,6 +102,10 @@ describe('purgeIdentifiers handler', () => {
       expect(purgeIdentifiersSuccessResponse.parse(body(result))).toEqual(purged(3));
       expect(store().links).toEqual([]);
       expect(store().attributes).toEqual([]);
+      expect(setCorrelation).toHaveBeenCalledWith(
+        { requestId: 'request-1' },
+        { anchorFound: true, deletedCount: 3 },
+      );
     });
 
     test('returns 200 with a null idxId when there is no anchor', async () => {
@@ -104,6 +117,10 @@ describe('purgeIdentifiers handler', () => {
       expect(purgeIdentifiersSuccessResponse.parse(body(result))).toEqual(nothingPurged);
       expect(store().links).toHaveLength(1);
       expect(store().statementNames().at(-1)).toBe('COMMIT');
+      expect(setCorrelation).toHaveBeenCalledWith(
+        { requestId: 'request-1' },
+        { anchorFound: false, deletedCount: 0 },
+      );
     });
 
     test('a repeated request gets 200 with nothing deleted', async () => {

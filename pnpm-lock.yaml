@@ -210,8 +210,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       '@govuk-connect/dev':
-        specifier: file:../platform-pkg-dev
-        version: file:../platform-pkg-dev(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))
+        specifier: 0.0.23
+        version: 0.0.23(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))
       '@types/aws-lambda':
         specifier: 8.10.164
         version: 8.10.164
@@ -961,8 +961,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@govuk-connect/dev@file:../platform-pkg-dev':
-    resolution: {directory: ../platform-pkg-dev, type: directory}
+  '@govuk-connect/dev@0.0.23':
+    resolution: {integrity: sha512-mOl1CUT4eTmmANwHvMzZBCeu/8uuis8xiyB3rdD+WvkbJbfd6S4l557a2xuWPjpoLYHrh+FU6NxBMMKmUJ7CgQ==, tarball: https://registry-prod-904690835784.d.codeartifact.eu-west-2.amazonaws.com/npm/registry-prod-repo/@govuk-connect/dev/-/dev-0.0.23.tgz}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -4212,7 +4212,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@govuk-connect/dev@file:../platform-pkg-dev(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))':
+  '@govuk-connect/dev@0.0.23(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))':
     dependencies:
       '@aws-sdk/client-dynamodb': 3.1161.0
       '@aws-sdk/client-kinesis': 3.1161.0

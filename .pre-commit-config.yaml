@@ -155,6 +155,16 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # Renders docs/aws-dac.yaml (an awsdac diagram) to docs/aws-dac.png when the
+      # file changes, and stages the image with it. Skipped in pipelines
+      # (versions.json pipelineSkips), which take the committed image as it is.
+      - id: dev-docs-arch
+        name: dev docs:arch
+        entry: './node_modules/.bin/dev docs:arch --stage'
+        language: system
+        pass_filenames: false
+        files: '^docs/aws-dac\.yaml$'
+
       - id: dev-format
         name: dev format
         entry: './node_modules/.bin/dev format'

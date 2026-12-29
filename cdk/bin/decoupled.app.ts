@@ -20,3 +20,10 @@ new BackupStack(app, 'BackupStack', stackProps('backup-stack'));
 new CdcStack(app, 'CdcStack', stackProps('cdc-stack'));
 new MonitoringStack(app, 'MonitoringStack', stackProps('monitoring-stack'));
 new PerformanceStack(app, 'PerformanceStack', stackProps('performance-stack'));
+
+// Locally (`pnpm sam:streams`), the aspect points each Lambda at its source and
+// the local services, and creates the CDC stream. Deploys never set SAM_LOCAL.
+if (process.env['SAM_LOCAL'] === 'true') {
+  const { SAMLocalAspect } = await import('@govuk-connect/dev/sam');
+  cdk.Aspects.of(app).add(new SAMLocalAspect(app));
+}

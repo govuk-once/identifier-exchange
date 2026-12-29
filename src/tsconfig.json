@@ -3,7 +3,7 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["node", "vitest/globals", "aws-lambda"]
+    "types": ["node", "vitest/globals", "aws-lambda", "k6"]
   },
   "include": ["."]
 }

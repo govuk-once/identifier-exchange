@@ -1,0 +1,255 @@
+# Architecture diagram in awsdac (AWS diagram-as-code) format, generated from the
+# CDK app by `dev docs:arch --init --from-cdk` as a starting point: edit it freely.
+# `dev docs:arch` renders it to docs/aws-dac.png, and the dev-docs-arch hook does so
+# whenever it changes. Format: https://github.com/awslabs/diagram-as-code/blob/main/doc/introduction.md
+Diagram:
+  DefinitionFiles:
+    - Type: URL
+      Url: https://raw.githubusercontent.com/awslabs/diagram-as-code/da4efc00b55e6158b913e24952262edf8c61d496/definitions/definition-for-aws-icons-light.yaml
+  Resources:
+    Canvas:
+      Type: AWS::Diagram::Canvas
+      Children:
+        - AWSCloud
+    AWSCloud:
+      Type: AWS::Diagram::Cloud
+      Preset: AWSCloudNoLogo
+      Children:
+        - Region
+    Region:
+      Type: AWS::Region
+      Title: eu-west-2
+      Direction: horizontal
+      Align: top
+      Children:
+        - DataMigratorStackStack
+        - ExchangeApiStackStack
+        - DataStackStack
+        - NetworkSecurityStackStack
+    DataMigratorStackStack:
+      Type: AWS::Diagram::Resource
+      Title: DataMigratorStack
+      BorderColor: rgba(125, 137, 152, 255)
+      Direction: horizontal
+      Align: center
+      Children:
+        - DataMigratorStackColumn1
+    DataMigratorStackColumn1:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - DataMigratorStackMigrator
+    ExchangeApiStackStack:
+      Type: AWS::Diagram::Resource
+      Title: ExchangeApiStack
+      BorderColor: rgba(125, 137, 152, 255)
+      Direction: horizontal
+      Align: center
+      Children:
+        - ExchangeApiStackColumn1
+        - ExchangeApiStackColumn2
+        - ExchangeApiStackColumn3
+        - ExchangeApiStackColumn4
+    ExchangeApiStackColumn1:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - ExchangeApiStackConsumerudp
+    ExchangeApiStackColumn2:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - ExchangeApiStackExchangeApi
+    ExchangeApiStackColumn3:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - ExchangeApiStackExchangeIdentifierHandler
+        - ExchangeApiStackGetAllIdentifiersHandler
+        - ExchangeApiStackGetLinkedIdentifierHandler
+        - ExchangeApiStackLinkIdentifierHandler
+        - ExchangeApiStackPurgeIdentifiersHandler
+        - ExchangeApiStackUnlinkIdentifierHandler
+    ExchangeApiStackColumn4:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - ExchangeApiStackConsumerConfigKey
+    DataStackStack:
+      Type: AWS::Diagram::Resource
+      Title: DataStack
+      BorderColor: rgba(125, 137, 152, 255)
+      Direction: horizontal
+      Align: center
+      Children:
+        - DataStackColumn1
+    DataStackColumn1:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - DataStackCluster
+    NetworkSecurityStackStack:
+      Type: AWS::Diagram::Resource
+      Title: NetworkSecurityStack
+      BorderColor: rgba(125, 137, 152, 255)
+      Direction: horizontal
+      Align: center
+      Children:
+        - NetworkSecurityStackColumn1
+    NetworkSecurityStackColumn1:
+      Type: AWS::Diagram::VerticalStack
+      Children:
+        - NetworkSecurityStackDataEncryptionKey
+        - NetworkSecurityStackDsqlEncryptionKey
+        - NetworkSecurityStackSigningProfile
+        - NetworkSecurityStackVpc
+        - NetworkSecurityStackZeroEgressNacl
+    DataMigratorStackMigrator:
+      Type: AWS::Lambda::Function
+      Title: Migrator
+    DataStackCluster:
+      Type: AWS::Diagram::Resource
+      Preset: Amazon Aurora
+      Title: Cluster
+    ExchangeApiStackConsumerConfigKey:
+      Type: AWS::Diagram::Resource
+      Preset: AWS Key Management Service (AWS KMS)
+      Title: ConsumerConfigKey
+    ExchangeApiStackConsumerudp:
+      Type: AWS::SecretsManager::Secret
+      Title: Consumer-udp
+    ExchangeApiStackExchangeApi:
+      Type: AWS::Diagram::Resource
+      Preset: Amazon API Gateway
+      Title: ExchangeApi
+    ExchangeApiStackExchangeIdentifierHandler:
+      Type: AWS::Lambda::Function
+      Title: ExchangeIdentifierHandler
+    ExchangeApiStackGetAllIdentifiersHandler:
+      Type: AWS::Lambda::Function
+      Title: GetAllIdentifiersHandler
+    ExchangeApiStackGetLinkedIdentifierHandler:
+      Type: AWS::Lambda::Function
+      Title: GetLinkedIdentifierHandler
+    ExchangeApiStackLinkIdentifierHandler:
+      Type: AWS::Lambda::Function
+      Title: LinkIdentifierHandler
+    ExchangeApiStackPurgeIdentifiersHandler:
+      Type: AWS::Lambda::Function
+      Title: PurgeIdentifiersHandler
+    ExchangeApiStackUnlinkIdentifierHandler:
+      Type: AWS::Lambda::Function
+      Title: UnlinkIdentifierHandler
+    NetworkSecurityStackDataEncryptionKey:
+      Type: AWS::Diagram::Resource
+      Preset: AWS Key Management Service (AWS KMS)
+      Title: DataEncryptionKey
+    NetworkSecurityStackDsqlEncryptionKey:
+      Type: AWS::Diagram::Resource
+      Preset: AWS Key Management Service (AWS KMS)
+      Title: DsqlEncryptionKey
+    NetworkSecurityStackSigningProfile:
+      Type: AWS::Diagram::Resource
+      Preset: AWS Signer
+      Title: SigningProfile
+    NetworkSecurityStackVpc:
+      Type: AWS::Diagram::Resource
+      Preset: Virtual private cloud (VPC)
+      Title: Vpc
+    NetworkSecurityStackZeroEgressNacl:
+      Type: AWS::Diagram::Resource
+      Preset: Network access control list
+      Title: ZeroEgressNacl
+  Links:
+    - Source: DataMigratorStackMigrator
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackConsumerudp
+      SourcePosition: E
+      Target: ExchangeApiStackExchangeApi
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeApi
+      SourcePosition: E
+      Target: ExchangeApiStackExchangeIdentifierHandler
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeApi
+      SourcePosition: E
+      Target: ExchangeApiStackGetAllIdentifiersHandler
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeApi
+      SourcePosition: E
+      Target: ExchangeApiStackGetLinkedIdentifierHandler
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeApi
+      SourcePosition: E
+      Target: ExchangeApiStackLinkIdentifierHandler
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeApi
+      SourcePosition: E
+      Target: ExchangeApiStackPurgeIdentifiersHandler
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeApi
+      SourcePosition: E
+      Target: ExchangeApiStackUnlinkIdentifierHandler
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackExchangeIdentifierHandler
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackGetAllIdentifiersHandler
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackGetLinkedIdentifierHandler
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackLinkIdentifierHandler
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackPurgeIdentifiersHandler
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open
+    - Source: ExchangeApiStackUnlinkIdentifierHandler
+      SourcePosition: E
+      Target: DataStackCluster
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead:
+        Type: Open

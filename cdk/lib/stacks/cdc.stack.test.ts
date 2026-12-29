@@ -28,20 +28,39 @@ describe('CdcStack', () => {
     ssmRef(template, CLUSTER_ARN_PARAM);
   });
 
-  test('creates a DLQ and a main queue with a redrive policy', () => {
+  test('creates a Kinesis stream for CDC records', () => {
     const { template } = synth();
 
-    template.resourceCountIs('AWS::SQS::Queue', 2);
-    template.hasResourceProperties('AWS::SQS::Queue', {
-      QueueName: 'development-identifier-exchange-cdc-dlq',
-      MessageRetentionPeriod: 14 * 24 * 60 * 60,
+    template.hasResourceProperties('AWS::Kinesis::Stream', {
+      Name: 'development-identifier-exchange-cdc',
+      ShardCount: 1,
+      RetentionPeriodHours: 7 * 24,
     });
+  });
+
+  test('creates an IAM role that DSQL can assume to write to the stream', () => {
+    const { template } = synth();
+
+    template.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'development-identifier-exchange-dsql-cdc',
+      AssumeRolePolicyDocument: Match.objectLike({
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Principal: { Service: 'dsql.amazonaws.com' },
+            Action: 'sts:AssumeRole',
+          }),
+        ]),
+      }),
+    });
+  });
+
+  test('creates a failure queue for records that exhaust retries', () => {
+    const { template } = synth();
+
+    template.resourceCountIs('AWS::SQS::Queue', 1);
     template.hasResourceProperties('AWS::SQS::Queue', {
-      QueueName: 'development-identifier-exchange-cdc',
-      RedrivePolicy: {
-        maxReceiveCount: 3,
-        deadLetterTargetArn: Match.anyValue(),
-      },
+      QueueName: 'development-identifier-exchange-cdc-failures',
+      MessageRetentionPeriod: 14 * 24 * 60 * 60,
     });
   });
 
@@ -55,18 +74,21 @@ describe('CdcStack', () => {
       Environment: {
         Variables: Match.objectLike({
           CLUSTER_ARN: ssmRef(template, CLUSTER_ARN_PARAM),
-          POWERTOOLS_SERVICE_NAME: 'exchange-api',
+          POWERTOOLS_SERVICE_NAME: 'identifier-events cdc',
         }),
       },
     });
   });
 
-  test('wires the Lambda to the SQS queue with partial batch response enabled', () => {
+  test('wires the Lambda to the Kinesis stream with partial batch response enabled', () => {
     const { template } = synth();
 
     template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
       FunctionResponseTypes: ['ReportBatchItemFailures'],
-      BatchSize: 10,
+      BatchSize: 100,
+      BisectBatchOnFunctionError: true,
+      MaximumRetryAttempts: 3,
+      StartingPosition: 'LATEST',
     });
   });
 });

@@ -210,8 +210,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       '@govuk-connect/dev':
-        specifier: 0.0.21
-        version: 0.0.21(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))
+        specifier: file:../platform-pkg-dev
+        version: file:../platform-pkg-dev(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))
       '@types/aws-lambda':
         specifier: 8.10.164
         version: 8.10.164
@@ -331,6 +331,10 @@ packages:
 
   '@aws-sdk/client-dynamodb@3.1161.0':
     resolution: {integrity: sha512-Z7F2Yh0YXEG516FXfXZE4iqe2Pg6PG1M8Ejzu+K4o0tj5Hv4u5+AaO6fxPpIeFz5VI/O+z6wJMFMnX4t+1hbnw==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-kinesis@3.1161.0':
+    resolution: {integrity: sha512-A8hyzweBUy2baNrkvB2R1FwnUImmhNDB8gsFrc4wny1tQitlxlTqpEF3C5s+g94VRknW/M+poID822ijv5I2hQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-kms@3.1161.0':
@@ -957,8 +961,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@govuk-connect/dev@0.0.21':
-    resolution: {integrity: sha512-lhQTrcaS+5ZwAYL4KoymzIB2u7Lkcry+jQcrCdgGqqsJO6hy4vZgrrGe0jBI/LbG1r1owpbcMCriuCnCMVNjBg==, tarball: https://registry-prod-904690835784.d.codeartifact.eu-west-2.amazonaws.com/npm/registry-prod-repo/@govuk-connect/dev/-/dev-0.0.21.tgz}
+  '@govuk-connect/dev@file:../platform-pkg-dev':
+    resolution: {directory: ../platform-pkg-dev, type: directory}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -3511,6 +3515,17 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
+  '@aws-sdk/client-kinesis@3.1161.0':
+    dependencies:
+      '@aws-sdk/core': 3.980.0
+      '@aws-sdk/credential-provider-node': 3.972.93
+      '@aws-sdk/types': 3.975.0
+      '@smithy/core': 3.39.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
   '@aws-sdk/client-kms@3.1161.0':
     dependencies:
       '@aws-sdk/core': 3.980.0
@@ -4197,9 +4212,10 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@govuk-connect/dev@0.0.21(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))':
+  '@govuk-connect/dev@file:../platform-pkg-dev(@types/node@24.13.3)(oxlint-tsgolint@7.0.2001)(vite@8.3.6(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)(yaml@2.9.0))':
     dependencies:
       '@aws-sdk/client-dynamodb': 3.1161.0
+      '@aws-sdk/client-kinesis': 3.1161.0
       '@aws-sdk/client-kms': 3.1161.0
       '@aws-sdk/client-sqs': 3.1161.0
       '@aws-sdk/lib-dynamodb': 3.1161.0(@aws-sdk/client-dynamodb@3.1161.0)

@@ -24,8 +24,10 @@
     "test": "vitest .",
     "migration:create": "node src/db/migrator/create-migration.ts",
     "export:openapi": "tsx scripts/export-openapi.ts",
-    "sam:watch": "dev sam:start ./cdk/bin/main.app.ts",
-    "sam:build": "dev sam:start ./cdk/bin/main.app.ts --built",
+    "sam:watch": "dev sam:stop && dev sam:start ./cdk/bin/main.app.ts",
+    "sam:build": "dev sam:stop && dev sam:start ./cdk/bin/main.app.ts --built",
+    "sam:streams-watch": "dev sam:stop && dev sam:start ./cdk/bin/main.app.ts ./cdk/bin/decoupled.app.ts",
+    "sam:streams-build": "dev sam:stop && dev sam:start ./cdk/bin/main.app.ts ./cdk/bin/decoupled.app.ts --built",
     "cucumber:local": "dev cucumber",
     "k6:local": "dev k6"
   },
@@ -46,7 +48,7 @@
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
     "@esbuild/linux-x64": "0.28.2",
-    "@govuk-connect/dev": "0.0.21",
+    "@govuk-connect/dev": "0.0.23",
     "@types/aws-lambda": "8.10.164",
     "@types/k6": "2.3.1",
     "@types/node": "24.13.3",

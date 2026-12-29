@@ -3,13 +3,17 @@ import { createHandlerDeps, buildHandlerContext } from '../../handlers/handler-c
 import { requireEnvVars } from '../../handlers/require-env-vars.js';
 
 const { CLUSTER_ARN } = requireEnvVars('CLUSTER_ARN');
-const { logger, tracer, dsql } = createHandlerDeps({ serviceName: 'identifier-events cdc' });
+const { logger, tracer, telemetry, dsql } = createHandlerDeps({
+  serviceName: 'identifier-events cdc',
+});
 
 export const handler = async (
   event: KinesisStreamEvent,
   lambdaContext: Context,
 ): Promise<KinesisStreamBatchResponse> => {
-  const ctx = buildHandlerContext({ logger, tracer, dsql }, lambdaContext);
+  tracer.annotateColdStart();
+  tracer.addServiceNameAnnotation();
+  const ctx = buildHandlerContext({ logger, telemetry, dsql }, lambdaContext);
 
   const batchItemFailures: { itemIdentifier: string }[] = [];
 

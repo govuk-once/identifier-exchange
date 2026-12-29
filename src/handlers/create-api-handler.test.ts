@@ -14,6 +14,7 @@ import {
 } from './create-api-handler.js';
 import { apiErrorResponse } from './errors.js';
 import { ConflictError, NotFoundError } from './http-errors.js';
+import type { TelemetryAdapter } from './observability.js';
 
 const lambdaContext = { awsRequestId: 'aws-request-1', functionName: 'fn' } as Context;
 
@@ -39,6 +40,12 @@ const fakeLogger = () =>
   }) as unknown as Logger &
     Record<'addContext' | 'warn' | 'error' | 'removeKeys', ReturnType<typeof vi.fn>>;
 
+const fakeTelemetry = () =>
+  ({
+    setCorrelation: vi.fn(),
+    recordError: vi.fn(),
+  }) as TelemetryAdapter & Record<'setCorrelation' | 'recordError', ReturnType<typeof vi.fn>>;
+
 const fakeTracer = () => {
   const subsegment = { addMetadata: vi.fn(), close: vi.fn() };
   const parentSegment = { addNewSubsegment: vi.fn(() => subsegment) };
@@ -47,7 +54,6 @@ const fakeTracer = () => {
     setSegment: vi.fn(),
     annotateColdStart: vi.fn(),
     addServiceNameAnnotation: vi.fn(),
-    addErrorAsMetadata: vi.fn(),
     putAnnotation: vi.fn(),
   };
   return { tracer, parentSegment, subsegment };
@@ -56,10 +62,12 @@ const fakeTracer = () => {
 const parseBody = (result: { body: string }) => JSON.parse(result.body) as unknown;
 
 let logger: ReturnType<typeof fakeLogger>;
+let telemetry: ReturnType<typeof fakeTelemetry>;
 let trace: ReturnType<typeof fakeTracer>;
 
 beforeEach(() => {
   logger = fakeLogger();
+  telemetry = fakeTelemetry();
   trace = fakeTracer();
 });
 
@@ -72,6 +80,7 @@ const build = <S extends z.ZodType | undefined = undefined, C = DsqlClients>(
     ...options,
     logger,
     tracer: trace.tracer as unknown as Tracer,
+    telemetry,
   });
 
 const bodySchema = z.looseObject({
@@ -114,7 +123,7 @@ describe('createApiHandler', () => {
     expect(validated['requestContext']).toEqual({ requestId: 'request-1' });
     expect(context).toMatchObject({
       logger,
-      tracer: trace.tracer,
+      telemetry,
       dsql: dsqlClients,
       withRetry,
       runInTransaction,
@@ -211,7 +220,7 @@ describe('createApiHandler', () => {
       requestId: 'request-1',
     });
     expect(logger.warn).toHaveBeenCalled();
-    expect(trace.tracer.addErrorAsMetadata).not.toHaveBeenCalled();
+    expect(telemetry.recordError).not.toHaveBeenCalled();
   });
 
   test('maps an unhandled error to a generic 500 and records it on the trace', async () => {
@@ -228,7 +237,7 @@ describe('createApiHandler', () => {
       requestId: 'request-1',
     });
     expect(logger.error).toHaveBeenCalledWith('Unhandled error', { error });
-    expect(trace.tracer.addErrorAsMetadata).toHaveBeenCalledWith(error);
+    expect(telemetry.recordError).toHaveBeenCalledWith(error);
   });
 
   test('sanitises the body unless told not to', async () => {
@@ -245,6 +254,71 @@ describe('createApiHandler', () => {
       sanitise: false,
     })(event(), lambdaContext);
     expect(parseBody(raw)).toEqual({ createdAt: '2026-11-26T12:00:00.000Z' });
+  });
+
+  describe('correlation', () => {
+    test('binds requestId from requestContext to logger and exposes it on context', async () => {
+      const fn = vi.fn(async (): Promise<HandlerResponse> => ({ statusCode: 200 }));
+      await build(fn)(
+        event({ requestContext: { requestId: 'gw-req-99' } as never }),
+        lambdaContext,
+      );
+
+      expect(logger.appendKeys).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: 'gw-req-99' }),
+      );
+      expect((fn.mock.calls[0] as unknown as [unknown, HandlerContext])[1].requestId).toBe(
+        'gw-req-99',
+      );
+    });
+
+    test('falls back to lambdaContext.awsRequestId when requestContext is absent', async () => {
+      const fn = vi.fn(async (): Promise<HandlerResponse> => ({ statusCode: 200 }));
+      await build(fn)(event({ requestContext: undefined as never }), lambdaContext);
+
+      expect((fn.mock.calls[0] as unknown as [unknown, HandlerContext])[1].requestId).toBe(
+        'aws-request-1',
+      );
+    });
+
+    test('extracts traceId from X-Ray env var and binds it to logger and context', async () => {
+      const fn = vi.fn(async (): Promise<HandlerResponse> => ({ statusCode: 200 }));
+      const originalEnv = process.env['_X_AMZN_TRACE_ID'];
+      process.env['_X_AMZN_TRACE_ID'] = 'Root=1-abc-def;Parent=xyz;Sampled=1';
+      try {
+        await build(fn)(event(), lambdaContext);
+      } finally {
+        if (originalEnv === undefined) {
+          delete process.env['_X_AMZN_TRACE_ID'];
+        } else {
+          process.env['_X_AMZN_TRACE_ID'] = originalEnv;
+        }
+      }
+
+      expect(logger.appendKeys).toHaveBeenCalledWith(
+        expect.objectContaining({ traceId: '1-abc-def' }),
+      );
+      expect((fn.mock.calls[0] as unknown as [unknown, HandlerContext])[1].traceId).toBe(
+        '1-abc-def',
+      );
+    });
+
+    test('removes both requestId and traceId from logger in finally', async () => {
+      await build(async () => ({ statusCode: 200 }))(event(), lambdaContext);
+      expect(logger.removeKeys).toHaveBeenCalledWith(['requestId', 'traceId']);
+    });
+
+    test('annotates the subsegment with correlation and route attributes', async () => {
+      await build(async () => ({ statusCode: 200 }))(
+        event({ httpMethod: 'POST', resource: '/link' }),
+        lambdaContext,
+      );
+
+      expect(telemetry.setCorrelation).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: 'request-1' }),
+        expect.objectContaining({ httpMethod: 'POST', routePath: '/link' }),
+      );
+    });
   });
 
   describe('X-Ray', () => {
@@ -273,7 +347,7 @@ describe('createApiHandler', () => {
 
       expect(trace.subsegment.close).toHaveBeenCalledOnce();
       expect(trace.tracer.setSegment).toHaveBeenLastCalledWith(trace.parentSegment);
-      expect(logger.removeKeys).toHaveBeenCalledWith(['requestId']);
+      expect(logger.removeKeys).toHaveBeenCalledWith(['requestId', 'traceId']);
     });
 
     test('adds the response as metadata only when captureResponse is set', async () => {

@@ -25,7 +25,7 @@ const requestSchema = z.looseObject({
 });
 
 export const handler = createApiHandler(
-  async (event, { dsql, runInTransaction, logger }) => {
+  async (event, { dsql, runInTransaction, logger, telemetry, requestId, traceId }) => {
     const input = event.pathParameters;
 
     // Retried as a whole on OCC conflicts and transient errors; a retry
@@ -34,6 +34,10 @@ export const handler = createApiHandler(
       purgeIdentifiers(tx, input),
     );
 
+    telemetry.setCorrelation(
+      { requestId, ...(traceId !== undefined && { traceId }) },
+      { anchorFound: idxId !== null, deletedCount: removedLinkIds.length },
+    );
     logger.info(idxId ? 'Identifier group purged' : 'No anchor to purge', {
       domain: input.domain,
       idxId,

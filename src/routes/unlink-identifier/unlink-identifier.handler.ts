@@ -27,7 +27,7 @@ const requestSchema = z.looseObject({
 });
 
 export const handler = createApiHandler(
-  async (event, { dsql, runInTransaction, logger }) => {
+  async (event, { dsql, runInTransaction, logger, telemetry, requestId, traceId }) => {
     const input = { ...event.pathParameters, ...event.queryStringParameters };
 
     // Retried as a whole on OCC conflicts and transient errors; a retry
@@ -36,6 +36,10 @@ export const handler = createApiHandler(
       unlinkIdentifier(tx, input),
     );
 
+    telemetry.setCorrelation(
+      { requestId, ...(traceId !== undefined && { traceId }) },
+      { removedCount: removedLinkIds.length },
+    );
     logger.info(removedLinkIds.length > 0 ? 'Links removed' : 'No matching link', {
       // 'service' is a reserved Powertools Logger key and would be dropped.
       sourceService: input.service,

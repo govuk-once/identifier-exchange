@@ -33,7 +33,7 @@ const attributeDto = new IdentifierAttributeDto({
 const requestSchema = z.looseObject({ body: linkIdentifierRequestBody });
 
 export const handler = createApiHandler(
-  async (event, { dsql, runInTransaction, logger }) => {
+  async (event, { dsql, runInTransaction, logger, telemetry, requestId, traceId }) => {
     const { attributes, ...input } = event.body;
 
     // Retried as a whole on OCC conflicts, so a retry mints a fresh idx_id
@@ -46,6 +46,13 @@ export const handler = createApiHandler(
       return result;
     });
 
+    telemetry.setCorrelation(
+      { requestId, ...(traceId !== undefined && { traceId }) },
+      {
+        linkCreated: created,
+        attributeCount: attributes ? Object.keys(attributes).length : 0,
+      },
+    );
     logger.info(created ? 'Link created' : 'Link already exists', {
       linkedIdentifierId: link.id,
       // 'service' is a reserved Powertools Logger key and would be dropped.

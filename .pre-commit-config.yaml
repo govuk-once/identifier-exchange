@@ -2,8 +2,9 @@
 #
 # Rendered by `dev sync` from platform-pkg-dev's master config. Edits here are
 # overwritten on the next sync. To add hooks for this package only, put them in
-# pre-commit.extend.yaml; their repos run before dev-format and dev-lint below,
-# so anything they generate is formatted and linted in the same commit.
+# pre-commit.extend.yaml; their repos run before dev-bruno, dev-format and
+# dev-lint below, so anything they generate is formatted and linted in the same
+# commit.
 #
 # Revisions are pinned in platform-pkg-dev's versions.json. Do not run
 # `pre-commit autoupdate` - it moves the revs off those pins. Bump the version
@@ -142,6 +143,18 @@ repos:
   # corepack then refuses the package's pinned pnpm version.
   - repo: local
     hooks:
+      # The Bruno collection from docs/openapi.json, staged with the commit. A
+      # no-op without a spec. First of the dev hooks, so it sees a spec that a
+      # package hook (pre-commit.extend.yaml) has just regenerated - and runs on
+      # every commit for the same reason: pre-commit decides which files a hook
+      # sees before any hook runs, so a spec written mid-commit would not count.
+      - id: dev-bruno
+        name: dev bruno
+        entry: './node_modules/.bin/dev bruno --stage'
+        language: system
+        pass_filenames: false
+        always_run: true
+
       - id: dev-format
         name: dev format
         entry: './node_modules/.bin/dev format'

@@ -46,7 +46,7 @@
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
     "@esbuild/linux-x64": "0.28.2",
-    "@govuk-connect/dev": "0.0.21",
+    "@govuk-connect/dev": "0.0.23",
     "@types/aws-lambda": "8.10.164",
     "@types/k6": "2.3.1",
     "@types/node": "24.13.3",

@@ -36,3 +36,26 @@ setWorldConstructor(ApiWorld);
 Then('the response status is {int}', function (this: ApiWorld, status: number) {
   assert.equal(this.status, status, `response: ${JSON.stringify(this.body)}`);
 });
+
+Then('the response body has fields {string}', function (this: ApiWorld, fieldsCsv: string) {
+  const fields = fieldsCsv.split(/\s*,\s*/);
+  assert.ok(
+    this.body !== null && typeof this.body === 'object',
+    `expected an object response, got: ${JSON.stringify(this.body)}`,
+  );
+  for (const field of fields) {
+    assert.ok(
+      field in (this.body as Record<string, unknown>),
+      `response missing field "${field}": ${JSON.stringify(this.body)}`,
+    );
+  }
+});
+
+Then('the response body has error code {string}', function (this: ApiWorld, code: string) {
+  assert.ok(
+    this.body !== null && typeof this.body === 'object',
+    `expected an object response, got: ${JSON.stringify(this.body)}`,
+  );
+  const body = this.body as Record<string, unknown>;
+  assert.equal(body['code'], code, `response: ${JSON.stringify(this.body)}`);
+});

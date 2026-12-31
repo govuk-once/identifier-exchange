@@ -56,6 +56,7 @@ SELECT
     li.scope_id,
     li.idx_id,
     li.created_at,
+    li.ttl,
     ia.id AS attribute_id,
     ia.name AS attribute_name,
     ia.value AS attribute_value,
